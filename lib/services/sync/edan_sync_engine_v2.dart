@@ -2196,6 +2196,14 @@ class EdanSyncEngineV2 {
     // Un parcial NO es confirmado: se lanza para que el llamador deje
     // `pendiente_push=1` con el motivo real. (LWW: `conflictos` siempre 0.)
     final data = resp.data ?? {};
+    // Reconciliar la cabecera que devuelve el POST/PUT (`formulario`) ANTES de
+    // evaluar errores: aunque el push sea parcial, el servidor ya creó/editó el
+    // documento y devuelve su id (`id_server`). Sin esto, un push parcial deja
+    // `id_server` null y la siguiente sync vuelve a hacer POST → 409 eterno.
+    final formularioPost = data['formulario'];
+    if (formularioPost is Map<String, dynamic>) {
+      await _aplicarCabeceraPost(uuid, formularioPost);
+    }
     final errores = (data['errores'] as num?)?.toInt() ?? 0;
     if (errores > 0) {
       throw EdanApiError(
@@ -2203,14 +2211,6 @@ class EdanSyncEngineV2 {
         detail: detallePushParcial(data),
         rawBody: data,
       );
-    }
-    // Reconciliar la cabecera que devuelve el POST/PUT (`formulario`): id
-    // servido y `grup_*` derivados. Sin esto, si la relectura de
-    // abajo falla, lo local queda con id viejo. Solo columnas del
-    // servidor; las locales se preservan.
-    final formularioPost = data['formulario'];
-    if (formularioPost is Map<String, dynamic>) {
-      await _aplicarCabeceraPost(uuid, formularioPost);
     }
     // `hubo_cambios` solo se informa (el 200 ya confirma recepción y limpia
     // el dirty local, sea no-op o aplicado — regla 6: lo limpio no viaja).

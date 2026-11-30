@@ -243,7 +243,6 @@ class EdanGrupoEtario {
         'fecha_modificacion': EdanLocalidad.toBoliviaIso(fechaModificacion),
         if (idGrupoEtario != null) 'id_grupo_etario': idGrupoEtario,
         'rango': rango,
-        'marcado': marcado,
         'fallecidos': fallecidos,
         'heridos': heridos,
         'desaparecidos': desaparecidos,
@@ -1015,7 +1014,6 @@ class EdanServicioBasicoDetalle with EdanFotoHolder {
         'id_seccion': idSeccion,
         'fecha_modificacion': EdanLocalidad.toBoliviaIso(fechaModificacion),
         'tipo': tipo,
-        'afectado': afectado,
         'dano_parcial': danoParcial,
         'dano_total': danoTotal,
         'necesidades_inmediatas': necesidadesInmediatas,
@@ -1546,7 +1544,6 @@ class EdanDanoPecuario with EdanFotoHolder {
         'animales_afectados': animalesAfectados,
         'animales_muertos': animalesMuertos,
         'necesidades_inmediatas': necesidadesInmediatas,
-        'observaciones': observaciones,
         'fotografia': fotografia,
         'coordenada_lat': coordenadaLat,
         'coordenada_lon': coordenadaLon,
@@ -1781,7 +1778,6 @@ class EdanGrupoVulnerable {
   Map<String, dynamic> toApiJson([Map<String, dynamic>? grupoCatalogo]) => {
         'id_seccion': idSeccion,
         'fecha_modificacion': EdanLocalidad.toBoliviaIso(fechaModificacion),
-        'id_grupo_vulnerable': idGrupoVulnerable,
         if (idGrupoVulnerable != null)
           'id_grupo_vulnerable_catalogo': idGrupoVulnerable,
         if (grupoCatalogo != null) 'grupo': grupoCatalogo,

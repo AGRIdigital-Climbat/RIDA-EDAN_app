@@ -142,6 +142,9 @@ class _EdanFormWizardState extends State<EdanFormWizard> {
   @override
   void initState() {
     super.initState();
+    try {
+      EdanStoreV2.instance.formularioAbiertoNotifier.value = true;
+    } catch (_) {}
     _inicializarLocalidad();
     _grupos = _gruposDesdeModelo();
     _pageController = PageController();
@@ -1302,6 +1305,9 @@ class _EdanFormWizardState extends State<EdanFormWizard> {
 
   @override
   void dispose() {
+    try {
+      EdanStoreV2.instance.formularioAbiertoNotifier.value = false;
+    } catch (_) {}
     _pageController.dispose();
     super.dispose();
   }

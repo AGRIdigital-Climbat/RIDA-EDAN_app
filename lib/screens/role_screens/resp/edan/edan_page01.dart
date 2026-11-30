@@ -634,18 +634,14 @@ class _EdanPage01State extends State<EdanPage01> {
         if (mostrar) _buildListaLugares(visibles, filtrados.length),
         // Resumen compacto SOLO cuando hay seleccion del listado con datos
         // del censo (no aparece con textos libres "Otro").
-        if (_nombreSeleccionado != null &&
-            (l.poblacionCenso > 0 ||
-                l.hogaresCenso > 0 ||
-                (l.personasPorHogarCenso ?? 0) > 0))
+        if (_nombreSeleccionado != null)
           Padding(
             padding: const EdgeInsets.only(top: 5, left: 2),
             child: Text(
               [
-                if (l.poblacionCenso > 0) 'Población: ${l.poblacionCenso}',
-                if (l.hogaresCenso > 0) 'Hogares: ${l.hogaresCenso}',
-                if ((l.personasPorHogarCenso ?? 0) > 0)
-                  'Integrantes/hogar: ${l.personasPorHogarCenso}',
+                'Población: ${l.poblacionCenso > 0 ? l.poblacionCenso : "—"}',
+                'Hogares: ${l.hogaresCenso > 0 ? l.hogaresCenso : "—"}',
+                'Integrantes/hogar: ${(l.personasPorHogarCenso ?? 0) > 0 ? l.personasPorHogarCenso : "—"}',
               ].join('  ·  '),
               style: const TextStyle(
                 fontSize: 11,
@@ -846,8 +842,13 @@ class _EdanPage01State extends State<EdanPage01> {
       widget.localidad.poblacionCenso =
           ((item['personas'] ?? item['poblacion']) as num?)?.toInt() ?? 0;
       widget.localidad.hogaresCenso = (item['hogares'] as num?)?.toInt() ?? 0;
-      widget.localidad.personasPorHogarCenso =
-          (item['personas_por_hogar'] as num?)?.toInt();
+      var pph = (item['personas_por_hogar'] as num?)?.toInt();
+      final pob = ((item['personas'] ?? item['poblacion']) as num?)?.toInt() ?? 0;
+      final hog = (item['hogares'] as num?)?.toInt() ?? 0;
+      if ((pph == null || pph <= 0) && pob > 0 && hog > 0) {
+        pph = (pob / hog).ceil();
+      }
+      widget.localidad.personasPorHogarCenso = pph;
       widget.localidad.codigoIneCenso =
           _ambitoLugar == 'rural' ? item['codigo_ine']?.toString() : null;
     });

@@ -42,6 +42,8 @@ class _RespScreenState extends State<RespScreen> with WidgetsBindingObserver {
   /// Evita apilar auto-syncs si la red parpadea
   /// (offline→online→offline→online seguidos).
   bool _sincronizandoAuto = false;
+  /// Pausa el auto-sync mientras un formulario (wizard) está abierto.
+  bool _autoSyncPausado = false;
   /// Temporizador de auto-sync por cambios pendientes (debounce).
   Timer? _autoSyncTimer;
 
@@ -59,6 +61,8 @@ class _RespScreenState extends State<RespScreen> with WidgetsBindingObserver {
       connectivity.addListener(_onConnectivityChanged);
       _refrescarContadores();
       EdanStoreV2.instance.pendientesNotifier.addListener(_onPendientesChanged);
+      EdanStoreV2.instance.formularioAbiertoNotifier.addListener(_onFormularioAbiertoChanged);
+      _autoSyncPausado = EdanStoreV2.instance.formularioAbiertoNotifier.value;
       context.read<ReporteProvider>().initializeResp();
       // Migración única v1.2.0 → V2 (idempotente): los borradores legacy sin
       // contraparte aparecen en `formularios` antes de que las pestañas lean.
@@ -78,6 +82,7 @@ class _RespScreenState extends State<RespScreen> with WidgetsBindingObserver {
   void dispose() {
     _autoSyncTimer?.cancel();
     EdanStoreV2.instance.pendientesNotifier.removeListener(_onPendientesChanged);
+    EdanStoreV2.instance.formularioAbiertoNotifier.removeListener(_onFormularioAbiertoChanged);
     WidgetsBinding.instance.removeObserver(this);
     _connectivity?.removeListener(_onConnectivityChanged);
     EdanStoreV2.instance.primeraDescarga.removeListener(_onPrimeraDescarga);
@@ -130,9 +135,11 @@ class _RespScreenState extends State<RespScreen> with WidgetsBindingObserver {
   /// trabajo pendiente y sin corrida en curso. Nunca apila llamadas.
   Future<void> _sincronizarSiHayPendientes() async {
     if (!mounted) return;
+    if (_autoSyncPausado) return;
     if (_sincronizandoAuto) return;
     await EdanStoreV2.instance.refrescarPendientes();
     if (!mounted) return;
+    if (_autoSyncPausado) return;
     if (EdanStoreV2.instance.sincronizandoNotifier.value) return;
     if (EdanStoreV2.instance.pendientesNotifier.value <= 0) return;
     _sincronizandoAuto = true;
@@ -145,16 +152,30 @@ class _RespScreenState extends State<RespScreen> with WidgetsBindingObserver {
 
   void _onPendientesChanged() {
     if (!mounted) return;
+    if (_autoSyncPausado) return;
     if (EdanStoreV2.instance.pendientesNotifier.value <= 0) {
       _autoSyncTimer?.cancel();
       _autoSyncTimer = null;
       return;
     }
     _autoSyncTimer?.cancel();
-    _autoSyncTimer = Timer(const Duration(seconds: 3), () {
+    _autoSyncTimer = Timer(const Duration(seconds: 10), () {
       if (!mounted) return;
+      if (_autoSyncPausado) return;
       unawaited(_sincronizarSiHayPendientes());
     });
+  }
+
+  void _onFormularioAbiertoChanged() {
+    if (!mounted) return;
+    _autoSyncPausado = EdanStoreV2.instance.formularioAbiertoNotifier.value;
+    if (_autoSyncPausado) {
+      _autoSyncTimer?.cancel();
+      _autoSyncTimer = null;
+    } else {
+      // Al salir del formulario, reanudar: si hay pendientes, programar sync.
+      _onPendientesChanged();
+    }
   }
 
   /// Refresca el contador de pendientes del flujo V2 (botón del appbar,

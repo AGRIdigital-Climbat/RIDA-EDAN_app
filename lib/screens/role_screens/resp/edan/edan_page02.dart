@@ -184,10 +184,17 @@ class _EdanPage02State extends State<EdanPage02> {
           controller: _poblacion,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          errorText: superaCenso
-              ? 'La cantidad es mayor a la registrada en el censo 2024 ($censo)'
-              : null,
+          errorText: null,
         ),
+        if (superaCenso)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, left: 4),
+            child: Text(
+              'La cantidad es mayor a la registrada en el censo 2024 ($censo)',
+              style: const TextStyle(color: Colors.red, fontSize: 12),
+              softWrap: true,
+            ),
+          ),
         const SizedBox(height: 14),
         CustomTextField(
           label: 'N° Total de familias afectadas *',

@@ -249,26 +249,26 @@ void main() {
           hasLength(1));
     });
 
-    test('page02: los 3 totales >0 sí o sí', () {
+    test('page02: población y familias afectadas >0; damnificadas >=0', () {
       final loc = EdanLocalidad(nombre: 'L', idTipoEvento: 1)
         ..totalPoblacionAfectada = 10
         ..totalFamiliasAfectadas = 10
         ..totalFamiliasDamnificadas = 0;
-      expect(EdanSeccionesRegistry.bloqueosCamposPagina(loc, '02'),
-          [contains('damnificadas')]);
+      expect(EdanSeccionesRegistry.bloqueosCamposPagina(loc, '02'), isEmpty);
       loc.totalPoblacionAfectada = 0;
       final b = EdanSeccionesRegistry.bloqueosCamposPagina(loc, '02');
-      expect(b, hasLength(2),
-          reason: 'una falta por campo, damnificadas y población');
-      loc.totalFamiliasDamnificadas = 5;
+      expect(b, hasLength(1),
+          reason: 'solo falta población');
       loc.totalPoblacionAfectada = 7;
-      expect(EdanSeccionesRegistry.bloqueosCamposPagina(loc, '02'), isEmpty);
+      loc.totalFamiliasAfectadas = 0;
+      expect(EdanSeccionesRegistry.bloqueosCamposPagina(loc, '02'),
+          [contains('afectadas')]);
     });
 
-    test('page02: 0 == vacío (la página pinta 0 como campo sin llenar)', () {
+    test('page02: 0 == vacío para población y familias afectadas', () {
       final loc = EdanLocalidad(nombre: 'L', idTipoEvento: 1);
       expect(EdanSeccionesRegistry.bloqueosCamposPagina(loc, '02'),
-          hasLength(3));
+          hasLength(2));
     });
 
     test('13/intro/secciones/resumen: fuera de esta regla', () {

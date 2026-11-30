@@ -509,7 +509,7 @@ class EdanSeccionesRegistry {
         return f;
       case '02':
         final f = <String>[];
-        if (loc.totalFamiliasDamnificadas <= 0) {
+        if (loc.totalFamiliasDamnificadas < 0) {
           f.add('Página 2: ingrese las familias damnificadas');
         }
         if (loc.totalFamiliasAfectadas <= 0) {

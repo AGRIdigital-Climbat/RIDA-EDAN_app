@@ -73,6 +73,12 @@ class EdanStoreV2 implements EdanStore {
     } catch (_) {}
   }
 
+  /// Indica si hay un formulario (wizard) abierto en pantalla. Mientras sea
+  /// `true`, el auto-sync de `resp_screen` se pausa para no interferir con la
+  /// edición en curso. El wizard lo activa en `initState` y lo desactiva en
+  /// `dispose`.
+  final ValueNotifier<bool> formularioAbiertoNotifier = ValueNotifier(false);
+
   /// Progreso de descarga de bytes de fotos (`_descargarFotosPendientes`):
   /// total a bajar y cuántas van. La UI los escucha para la barra de
   /// progreso de la descarga inicial (puede haber muchas fotos).
