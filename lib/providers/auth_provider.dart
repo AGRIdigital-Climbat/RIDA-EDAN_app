@@ -236,6 +236,28 @@ class AuthProvider extends ChangeNotifier {
     await prefs.setBool('$_kFirstSyncPrefix$userId', true);
   }
 
+  Future<bool> configurarEntorno({required bool pruebas}) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    final prevEnv = _authService.authEnvPruebas;
+    final estabaAutenticado = _authService.isAuthenticated;
+    final ok = await _authService.configurarEntorno(pruebas: pruebas);
+    _isLoading = false;
+    if (!ok) {
+      _error = 'Debe iniciar sesión en el servidor seleccionado';
+    } else {
+      final store = EdanStoreV2.instance;
+      await store.refrescarPendientes();
+      store.datosCambiados();
+      if (_authService.isAuthenticated) {
+        unawaited(_dispararCargaEdansMunicipio());
+      }
+    }
+    notifyListeners();
+    return ok;
+  }
+
   Future<void> logout() async {
     AppLogger.instance.auth(titulo: 'Logout (usuario cerrado)');
     await _authService.logout();

@@ -9,7 +9,7 @@ import '../services/image_service.dart';
 import '../services/sync_manager.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/slide_drawer.dart';
-import 'login_screen.dart';
+import 'sistema_selector_screen.dart';
 import 'home_screen.dart';
 
 class HomeWithDrawer extends StatefulWidget {
@@ -101,7 +101,7 @@ class _HomeWithDrawerState extends State<HomeWithDrawer>
       await auth.logout();
       if (mounted) {
         nav.pushReplacement(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          MaterialPageRoute(builder: (_) => const SistemaSelectorScreen()),
         );
       }
     }

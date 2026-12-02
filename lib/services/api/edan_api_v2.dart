@@ -104,8 +104,9 @@ class EdanApiResult<T> {
 class EdanApiV2 {
   EdanApiV2({
     http.Client? httpClient,
-    this.baseUrl = ApiConfig.edanEndpoint,
-  }) : _client = httpClient ?? http.Client();
+    String? baseUrl,
+  })  : _client = httpClient ?? http.Client(),
+        baseUrl = baseUrl ?? ApiConfig.edanEndpoint;
 
   final http.Client _client;
   final String baseUrl;

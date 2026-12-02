@@ -5,7 +5,7 @@ import '../providers/auth_provider.dart';
 import '../providers/reporte_provider.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
-import '../config/role_router.dart';
+import 'sistema_selector_screen.dart';
 import '../services/app_logger_ui.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -149,7 +149,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         );
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => homeForRole(authProvider)),
+          MaterialPageRoute(builder: (_) => const SistemaSelectorScreen()),
           (route) => false,
         );
       } else {

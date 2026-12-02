@@ -1,16 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../config/app_roles.dart';
+import '../config/app_sistemas.dart';
+import '../config/role_router.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
+import '../rida/rida_entry.dart';
+import '../services/sistema_preference.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
 import 'forgot_password_screen.dart';
-import '../config/role_router.dart';
 import 'register_screen.dart';
 import '../services/app_logger_ui.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  /// Sistema elegido en el selector previo al login.
+  final SistemaApp sistema;
+
+  const LoginScreen({super.key, this.sistema = SistemaApp.edan});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -21,6 +28,27 @@ class _LoginScreenState extends State<LoginScreen> {
   final _usuarioController = TextEditingController();
   final _contrasenaController = TextEditingController();
   bool _obscurePassword = true;
+  bool _preparando = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // Configura el servidor según el sistema elegido y, si ya existe una
+    // sesión/credenciales guardadas para ese entorno, entra directo.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepararSistema());
+  }
+
+  Future<void> _prepararSistema() async {
+    final authProvider = context.read<AuthProvider>();
+    final esPruebas = widget.sistema == SistemaApp.edanPruebas;
+    final ok = await authProvider.configurarEntorno(pruebas: esPruebas);
+    if (!mounted) return;
+    if (ok) {
+      _irAlSistema(authProvider);
+      return;
+    }
+    setState(() => _preparando = false);
+  }
 
   @override
   void dispose() {
@@ -40,11 +68,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (mounted) {
       if (success) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => homeForRole(authProvider)),
-        );
+        _irAlSistema(authProvider);
       } else {
-        showAppSnackBar(context, 
+        showAppSnackBar(
+          context,
           SnackBar(
             content: Text(authProvider.error ?? 'Error al iniciar sesión'),
             backgroundColor: AppColors.error,
@@ -54,9 +81,59 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// Abre el sistema elegido. Si se eligió RIDA con un rol sin acceso,
+  /// se avisa y se ingresa a EDAN (LOCALIDAD) para no dejar al usuario
+  /// en un callejón sin salida.
+  Future<void> _irAlSistema(AuthProvider authProvider) async {
+    final esRida = widget.sistema == SistemaApp.rida;
+    final puedeRida = authProvider.idRol == AppRoles.ugrMunicipio;
+
+    if (esRida && !puedeRida) {
+      showAppSnackBar(
+        context,
+        const SnackBar(
+          content: Text(
+            'RIDA solo está disponible para UGR Municipio. '
+            'Ingresando a EDAN LOCALIDAD.',
+          ),
+          backgroundColor: AppColors.enRevision,
+        ),
+      );
+    }
+
+    // Recuerda el sistema efectivo para restaurar su sesión al reabrir.
+    final sistemaEfectivo = esRida && puedeRida
+        ? SistemaApp.rida
+        : (widget.sistema == SistemaApp.edanPruebas
+              ? SistemaApp.edanPruebas
+              : SistemaApp.edan);
+    await SistemaPreference.guardar(sistemaEfectivo);
+    if (!mounted) return;
+
+    final Widget destino = esRida && puedeRida
+        ? const RidaEntry()
+        : homeForRole(authProvider);
+
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => destino),
+      (_) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const palette = Palettes.sinager;
+    final esRida = widget.sistema == SistemaApp.rida;
+    final esPruebas = widget.sistema == SistemaApp.edanPruebas;
+
+    if (_preparando) {
+      return Scaffold(
+        backgroundColor: palette.background,
+        appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return PaletteScope(
       palette: palette,
       child: Theme(
@@ -90,125 +167,156 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'EDAN',
+                        esRida ? 'RIDA' : (esPruebas ? 'EDAN PRUEBAS' : 'EDAN'),
                         style: TextStyle(
-                          fontSize: 36,
+                          fontSize: esPruebas ? 28 : 36,
                           fontWeight: FontWeight.bold,
                           color: palette.primary,
                           letterSpacing: 2,
                         ),
                       ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Evaluación de Daños y Análisis de Necesidades',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                      height: 1.3,
-                    ),
-                  ),
-                  const SizedBox(height: 48),
-                  CustomTextField(
-                    label: 'Carnet de identidad o usuario',
-                    hint: 'Ingrese su carnet o usuario',
-                    controller: _usuarioController,
-                    keyboardType: TextInputType.text,
-                    prefixIcon: const Icon(Icons.person_outline),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Ingrese su carnet o usuario';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  CustomTextField(
-                    label: 'Contraseña',
-                    hint: 'Ingrese su contraseña',
-                    controller: _contrasenaController,
-                    obscureText: _obscurePassword,
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Ingrese su contraseña';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () async {
-                        final result = await Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const ForgotPasswordScreen(),
-                          ),
-                        );
-                        if (result != null && result is Map<String, String>) {
-                          setState(() {
-                            _usuarioController.text = result['carnet']!;
-                            _contrasenaController.text = result['contrasena']!;
-                          });
-                        }
-                      },
-                      child: const Text(
-                        '¿Olvidó su contraseña?',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
+                      const SizedBox(height: 8),
+                      Text(
+                        esRida
+                            ? 'Registro de Información de Daños'
+                            : (esPruebas
+                                  ? 'Servidor de pruebas · api.climbat.net'
+                                  : 'Evaluación de Daños y Análisis de Necesidades'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
                           fontSize: 13,
+                          color: AppColors.textSecondary,
+                          height: 1.3,
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Consumer<AuthProvider>(
-                    builder: (context, auth, child) {
-                      return CustomButton(
-                        text: 'Iniciar Sesión',
-                        onPressed: _handleLogin,
-                        isLoading: auth.isLoading,
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const RegisterScreen(),
+                      if (esPruebas) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF3CD),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFFEEBA)),
+                          ),
+                          child: const Text(
+                            'Entorno de pruebas: los datos se guardan en '
+                            'api.climbat.net',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF856404),
+                              height: 1.3,
+                            ),
+                          ),
                         ),
-                      );
-                    },
-                    child: Text(
-                      '¿No tiene cuenta? Regístrese',
-                      style: TextStyle(
-                        color: palette.primary,
-                        fontWeight: FontWeight.w500,
+                      ],
+                      const SizedBox(height: 48),
+                      CustomTextField(
+                        label: 'Carnet de identidad o usuario',
+                        hint: 'Ingrese su carnet o usuario',
+                        controller: _usuarioController,
+                        keyboardType: TextInputType.text,
+                        prefixIcon: const Icon(Icons.person_outline),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Ingrese su carnet o usuario';
+                          }
+                          return null;
+                        },
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                      CustomTextField(
+                        label: 'Contraseña',
+                        hint: 'Ingrese su contraseña',
+                        controller: _contrasenaController,
+                        obscureText: _obscurePassword,
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_off
+                                : Icons.visibility,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
+                        ),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Ingrese su contraseña';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () async {
+                            final result = await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const ForgotPasswordScreen(),
+                              ),
+                            );
+                            if (result != null &&
+                                result is Map<String, String>) {
+                              setState(() {
+                                _usuarioController.text = result['carnet']!;
+                                _contrasenaController.text =
+                                    result['contrasena']!;
+                              });
+                            }
+                          },
+                          child: const Text(
+                            '¿Olvidó su contraseña?',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Consumer<AuthProvider>(
+                        builder: (context, auth, child) {
+                          return CustomButton(
+                            text: 'Iniciar Sesión',
+                            onPressed: _handleLogin,
+                            isLoading: auth.isLoading,
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const RegisterScreen(),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          '¿No tiene cuenta? Regístrese',
+                          style: TextStyle(
+                            color: palette.primary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
       ),
-      ),
-    ),
-  );
+    );
   }
 }

@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../config/api_config.dart';
 import '../models/edan.dart';
 import '../models/id_seccion_helper.dart';
 import 'edan_secciones_registry.dart';
@@ -30,11 +31,25 @@ class DatabaseHelper {
   DatabaseHelper._();
 
   Database? _database;
+  bool? _openedEnvEsPruebas;
 
   Future<Database> get database async {
-    if (_database != null) return _database!;
+    final env = ApiConfig.esPruebas;
+    if (_database != null && _openedEnvEsPruebas == env) return _database!;
+    if (_database != null) {
+      await _database!.close();
+      _database = null;
+    }
     _database = await _initDatabase();
+    _openedEnvEsPruebas = env;
     return _database!;
+  }
+
+  /// Cierra la BD actual para que la próxima apertura use el entorno activo.
+  Future<void> resetForEnvChange() async {
+    await _database?.close();
+    _database = null;
+    _openedEnvEsPruebas = null;
   }
 
   /// Versión del esquema que crea/migra [_onUpgrade]. **Única fuente**: la
@@ -43,9 +58,14 @@ class DatabaseHelper {
   /// migrar a 32).
   static const int versionEsquema = 43;
 
+  static String _nombreDbParaEnv(bool esPruebas) {
+    // Pruebas conserva el nombre histórico para no perder datos locales.
+    return esPruebas ? 'rea_database.db' : 'rea_database_principal.db';
+  }
+
   Future<Database> _initDatabase() async {
-    final path =
-        rutaDePrueba ?? join(await _localDbPath(), 'rea_database.db');
+    final nombreDb = _nombreDbParaEnv(ApiConfig.esPruebas);
+    final path = rutaDePrueba ?? join(await _localDbPath(), nombreDb);
     return await openDatabase(
       path,
       version: versionEsquema,

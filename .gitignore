@@ -41,5 +41,9 @@ Thumbs.db
 stderr.txt
 stdout.txt
 
+# JVM / Gradle crash logs
+hs_err_pid*.log
+replay_pid*.log
+
 # Installer output (compiled binaries)
 dist/

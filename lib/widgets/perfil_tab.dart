@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../config/app_roles.dart';
+import '../config/app_sistemas.dart';
+import '../config/role_router.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/reporte_provider.dart';
@@ -7,15 +10,25 @@ import '../services/auth_service.dart';
 import '../services/api_service.dart';
 import '../services/database_helper.dart';
 import '../services/image_service.dart';
+import '../services/sistema_preference.dart';
 import '../services/sync_manager.dart';
-import '../screens/login_screen.dart';
+import '../rida/rida_entry.dart';
+import '../screens/sistema_selector_screen.dart';
 import '../services/app_logger_ui.dart';
 
 class PerfilTab extends StatefulWidget {
   final VoidCallback? onLogout;
   final bool catalogoEdan;
+  final bool mostrarBotonRida;
+  final bool mostrarBotonEdan;
 
-  const PerfilTab({super.key, this.onLogout, this.catalogoEdan = false});
+  const PerfilTab({
+    super.key,
+    this.onLogout,
+    this.catalogoEdan = false,
+    this.mostrarBotonRida = true,
+    this.mostrarBotonEdan = false,
+  });
 
   @override
   State<PerfilTab> createState() => PerfilTabState();
@@ -142,7 +155,8 @@ class PerfilTabState extends State<PerfilTab> {
     }
 
     if (mounted) {
-      showAppSnackBar(context, 
+      showAppSnackBar(
+        context,
         SnackBar(
           content: Text(
             serverOk
@@ -198,7 +212,7 @@ class PerfilTabState extends State<PerfilTab> {
       await auth.logout();
       if (mounted) {
         nav.pushReplacement(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          MaterialPageRoute(builder: (_) => const SistemaSelectorScreen()),
         );
       }
     }
@@ -279,6 +293,66 @@ class PerfilTabState extends State<PerfilTab> {
             ),
           ),
         ),
+        if (widget.mostrarBotonRida &&
+            context.read<AuthProvider>().idRol == AppRoles.ugrMunicipio) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final auth = context.read<AuthProvider>();
+                // RIDA siempre usa el servidor principal.
+                await auth.configurarEntorno(pruebas: false);
+                await SistemaPreference.guardar(SistemaApp.rida);
+                if (!mounted) return;
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const RidaEntry()));
+              },
+              icon: Icon(
+                Icons.bar_chart_rounded,
+                color: PaletteScope.of(context).primary,
+              ),
+              label: Text(
+                'Ir a RIDA',
+                style: TextStyle(color: PaletteScope.of(context).primary),
+              ),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: PaletteScope.of(context).primary),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
+          ),
+        ],
+        if (widget.mostrarBotonEdan) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final auth = context.read<AuthProvider>();
+                await auth.configurarEntorno(pruebas: false);
+                await SistemaPreference.guardar(SistemaApp.edan);
+                if (!mounted) return;
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => homeForRole(auth)),
+                );
+              },
+              icon: Icon(
+                Icons.assessment_rounded,
+                color: PaletteScope.of(context).primary,
+              ),
+              label: Text(
+                'Ir a EDAN',
+                style: TextStyle(color: PaletteScope.of(context).primary),
+              ),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: PaletteScope.of(context).primary),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
