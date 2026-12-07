@@ -25,9 +25,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
+  // Ventana con proporción de celular (vertical) para conservar la
+  // disposición móvil de la app en Windows. El tamaño se ajusta a la
+  // pantalla manteniendo el aspecto.
   Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
-  if (!window.Create(L"EDAN", origin, size)) {
+  Win32Window::Size size(412, 892);
+  if (!window.Create(L"SINAGER-SAT", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

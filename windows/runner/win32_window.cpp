@@ -3,6 +3,8 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include <algorithm>
+
 #include "resource.h"
 
 namespace {
@@ -134,10 +136,53 @@ bool Win32Window::Create(const std::wstring& title,
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
+  // Estilo de ventana fija tipo celular: con barra de título y botones de
+  // minimizar/cerrar, pero sin borde redimensionable ni maximizar.
+  const DWORD window_style =
+      WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+
+  // Tamaño de cliente deseado (área de la app) en píxeles físicos.
+  int client_width = Scale(size.width, scale_factor);
+  int client_height = Scale(size.height, scale_factor);
+
+  // Convierte el área de cliente al tamaño total de la ventana (con marco).
+  RECT window_rect = {0, 0, client_width, client_height};
+  AdjustWindowRectEx(&window_rect, window_style, FALSE, 0);
+  int window_width = window_rect.right - window_rect.left;
+  int window_height = window_rect.bottom - window_rect.top;
+
+  // Ajusta la ventana al área de trabajo del monitor conservando la
+  // proporción vertical de celular.
+  RECT work_area{0, 0, window_width, window_height};
+  MONITORINFO monitor_info{};
+  monitor_info.cbSize = sizeof(MONITORINFO);
+  if (GetMonitorInfo(monitor, &monitor_info)) {
+    work_area = monitor_info.rcWork;
+    const int available_width = work_area.right - work_area.left;
+    const int available_height = work_area.bottom - work_area.top;
+    const double max_fraction = 0.92;
+    if (window_height > available_height * max_fraction ||
+        window_width > available_width * max_fraction) {
+      const double fit = std::min(
+          (available_width * max_fraction) / window_width,
+          (available_height * max_fraction) / window_height);
+      client_width = static_cast<int>(client_width * fit);
+      client_height = static_cast<int>(client_height * fit);
+      window_rect = {0, 0, client_width, client_height};
+      AdjustWindowRectEx(&window_rect, window_style, FALSE, 0);
+      window_width = window_rect.right - window_rect.left;
+      window_height = window_rect.bottom - window_rect.top;
+    }
+  }
+
+  const int pos_x =
+      work_area.left + ((work_area.right - work_area.left) - window_width) / 2;
+  const int pos_y =
+      work_area.top + ((work_area.bottom - work_area.top) - window_height) / 2;
+
   HWND window = CreateWindow(
-      window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
+      window_class, title.c_str(), window_style,
+      pos_x, pos_y, window_width, window_height,
       nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {
