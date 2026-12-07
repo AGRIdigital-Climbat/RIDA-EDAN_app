@@ -17,7 +17,15 @@ class LoginScreen extends StatefulWidget {
   /// Sistema elegido en el selector previo al login.
   final SistemaApp sistema;
 
-  const LoginScreen({super.key, this.sistema = SistemaApp.edan});
+  /// Cuando es `true`, la app usa el servidor de pruebas (api.climbat.net)
+  /// para pruebas y capacitación.
+  final bool esPruebas;
+
+  const LoginScreen({
+    super.key,
+    this.sistema = SistemaApp.edan,
+    this.esPruebas = false,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -40,8 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _prepararSistema() async {
     final authProvider = context.read<AuthProvider>();
-    final esPruebas = widget.sistema == SistemaApp.edanPruebas;
-    final ok = await authProvider.configurarEntorno(pruebas: esPruebas);
+    final ok = await authProvider.configurarEntorno(pruebas: widget.esPruebas);
     if (!mounted) return;
     if (ok) {
       _irAlSistema(authProvider);
@@ -102,11 +109,8 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     // Recuerda el sistema efectivo para restaurar su sesión al reabrir.
-    final sistemaEfectivo = esRida && puedeRida
-        ? SistemaApp.rida
-        : (widget.sistema == SistemaApp.edanPruebas
-              ? SistemaApp.edanPruebas
-              : SistemaApp.edan);
+    final sistemaEfectivo =
+        esRida && puedeRida ? SistemaApp.rida : SistemaApp.edan;
     await SistemaPreference.guardar(sistemaEfectivo);
     if (!mounted) return;
 
@@ -124,7 +128,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     const palette = Palettes.sinager;
     final esRida = widget.sistema == SistemaApp.rida;
-    final esPruebas = widget.sistema == SistemaApp.edanPruebas;
+    final esPruebas = widget.esPruebas;
 
     if (_preparando) {
       return Scaffold(
@@ -167,9 +171,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        esRida ? 'RIDA' : (esPruebas ? 'EDAN PRUEBAS' : 'EDAN'),
+                        esRida ? 'RIDA' : 'EDAN',
                         style: TextStyle(
-                          fontSize: esPruebas ? 28 : 36,
+                          fontSize: 36,
                           fontWeight: FontWeight.bold,
                           color: palette.primary,
                           letterSpacing: 2,
@@ -179,9 +183,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       Text(
                         esRida
                             ? 'Registro de Información de Daños'
-                            : (esPruebas
-                                  ? 'Servidor de pruebas · api.climbat.net'
-                                  : 'Evaluación de Daños y Análisis de Necesidades'),
+                            : 'Evaluación de Daños y Análisis de Necesidades',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 13,
@@ -202,8 +204,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             border: Border.all(color: const Color(0xFFFFEEBA)),
                           ),
                           child: const Text(
-                            'Entorno de pruebas: los datos se guardan en '
-                            'api.climbat.net',
+                            'Modo pruebas y capacitación: los datos se guardan '
+                            'en api.climbat.net',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 12,

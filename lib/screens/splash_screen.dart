@@ -1,13 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../config/api_config.dart';
-import '../config/app_roles.dart';
-import '../config/app_sistemas.dart';
-import '../config/role_router.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
-import '../rida/rida_entry.dart';
-import '../services/sistema_preference.dart';
 import 'sistema_selector_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -40,57 +34,20 @@ class _SplashScreenState extends State<SplashScreen>
 
   Future<void> _initializeApp() async {
     final authProvider = context.read<AuthProvider>();
-    SistemaApp? ultimoSistema;
     try {
-      // Restaura el entorno del último sistema usado y su sesión, para que
-      // al reabrir la app el usuario siga dentro sin volver a loguearse.
-      ultimoSistema = await SistemaPreference.leer();
+      // Restaura la sesión guardada (si existe) para que, al elegir un sistema,
+      // el login pueda entrar directo sin pedir credenciales otra vez.
       await authProvider.initialize();
-      // Instalaciones previas sin preferencia: si hay sesión, se adopta el
-      // entorno activo como último sistema para no sacar al usuario.
-      if (ultimoSistema == null && authProvider.isAuthenticated) {
-        ultimoSistema = SistemaPreference.desdeEntorno(
-          pruebas: ApiConfig.esPruebas,
-        );
-        await SistemaPreference.guardar(ultimoSistema);
-      }
-      if (ultimoSistema != null) {
-        final esPruebas = SistemaPreference.esPruebas(ultimoSistema);
-        if (ApiConfig.esPruebas != esPruebas) {
-          await authProvider.configurarEntorno(pruebas: esPruebas);
-        }
-      }
-    } catch (e) {
-      try {
-        await authProvider.initialize();
-      } catch (_) {}
-    }
+    } catch (_) {}
 
     await Future.delayed(const Duration(milliseconds: 800));
 
     if (!mounted) return;
 
-    final autenticado = authProvider.isAuthenticated;
-    if (ultimoSistema != null && autenticado) {
-      final destino = _destinoSistema(ultimoSistema, authProvider);
-      Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute(builder: (_) => destino));
-      return;
-    }
-
-    // Sin sesión (o sin sistema previo) se muestra el selector.
+    // Después del splash siempre se muestra el selector de sistema.
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const SistemaSelectorScreen()),
     );
-  }
-
-  Widget _destinoSistema(SistemaApp sistema, AuthProvider authProvider) {
-    final puedeRida = authProvider.idRol == AppRoles.ugrMunicipio;
-    if (sistema == SistemaApp.rida && puedeRida) {
-      return const RidaEntry();
-    }
-    return homeForRole(authProvider);
   }
 
   @override

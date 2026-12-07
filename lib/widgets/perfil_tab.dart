@@ -300,9 +300,6 @@ class PerfilTabState extends State<PerfilTab> {
             width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: () async {
-                final auth = context.read<AuthProvider>();
-                // RIDA siempre usa el servidor principal.
-                await auth.configurarEntorno(pruebas: false);
                 await SistemaPreference.guardar(SistemaApp.rida);
                 if (!mounted) return;
                 Navigator.of(
@@ -331,7 +328,6 @@ class PerfilTabState extends State<PerfilTab> {
             child: OutlinedButton.icon(
               onPressed: () async {
                 final auth = context.read<AuthProvider>();
-                await auth.configurarEntorno(pruebas: false);
                 await SistemaPreference.guardar(SistemaApp.edan);
                 if (!mounted) return;
                 Navigator.of(context).pushReplacement(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_roles.dart';
@@ -9,10 +9,56 @@ import 'login_screen.dart';
 
 /// Pantalla de entrada para elegir a qué sistema ingresar.
 ///
-/// Se muestra ANTES del login. Si ya hay una sesión activa, entra directo
-/// al sistema elegido; si no, abre el login del sistema seleccionado.
-class SistemaSelectorScreen extends StatelessWidget {
+/// Se muestra después del splash. El switch "Pruebas" cambia el servidor base
+/// (SINAGER-SAT / api.climbat.net) para pruebas y capacitación.
+class SistemaSelectorScreen extends StatefulWidget {
   const SistemaSelectorScreen({super.key});
+
+  @override
+  State<SistemaSelectorScreen> createState() => _SistemaSelectorScreenState();
+}
+
+class _SistemaSelectorScreenState extends State<SistemaSelectorScreen> {
+  late bool _modoPruebas;
+
+  @override
+  void initState() {
+    super.initState();
+    // Por defecto usa el servidor principal de SINAGER-SAT.
+    _modoPruebas = false;
+  }
+
+  Future<void> _cambiarModoPruebas(bool activar) async {
+    if (!activar) {
+      setState(() => _modoPruebas = false);
+      return;
+    }
+
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Modo de pruebas'),
+          content: const Text('¿Está seguro de ingresar al modo de pruebas?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Aceptar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted) return;
+    if (confirmar == true) {
+      setState(() => _modoPruebas = true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +70,7 @@ class SistemaSelectorScreen extends StatelessWidget {
     // Con sesión activa, RIDA solo aparece para UGR Municipio.
     final mostrarRida = !autenticado || esUgr;
     final tituloEdan = autenticado && !esUgr ? 'EDAN LOCALIDAD' : 'EDAN';
+
     return PaletteScope(
       palette: palette,
       child: Theme(
@@ -31,74 +78,108 @@ class SistemaSelectorScreen extends StatelessWidget {
         child: Scaffold(
           backgroundColor: palette.background,
           body: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Image.asset(
-                        'assets/images/LOGO_VIDECI_1024.png',
-                        width: 88,
-                        height: 88,
-                        fit: BoxFit.contain,
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'SINAGER-SAT',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: palette.primary,
-                          letterSpacing: 2,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Seleccione el sistema al que desea ingresar',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                          height: 1.4,
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      _SistemaCard(
-                        icon: Icons.assessment_rounded,
-                        title: tituloEdan,
-                        subtitle: 'Evaluación de Daños y Análisis de Necesidades',
-                        color: Palettes.edan.primary,
-                        enabled: true,
-                        onTap: () => _abrirEdan(context),
-                      ),
-                      if (mostrarRida) ...[
-                        const SizedBox(height: 14),
-                        _SistemaCard(
-                          icon: Icons.bar_chart_rounded,
-                          title: 'RIDA',
-                          subtitle: 'Registro de Información de Daños',
-                          color: Palettes.rida.primary,
-                          enabled: true,
-                          onTap: () => _abrirRida(context),
-                        ),
-                      ],
-                      const SizedBox(height: 14),
-                      _SistemaCard(
-                        icon: Icons.science_outlined,
-                        title: 'EDAN',
-                        badge: 'PRUEBAS',
-                        subtitle: 'Servidor de pruebas · api.climbat.net',
-                        color: const Color(0xFF6B7280),
-                        enabled: true,
-                        onTap: () => _abrirEdanPruebas(context),
-                      ),
-                    ],
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Align(
+                    alignment: Alignment.topRight,
+                    child: _SwitchPruebas(
+                      value: _modoPruebas,
+                      onChanged: (v) => _cambiarModoPruebas(v),
+                    ),
                   ),
                 ),
-              ),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Image.asset(
+                              'assets/images/LOGO_VIDECI_1024.png',
+                              width: 88,
+                              height: 88,
+                              fit: BoxFit.contain,
+                            ),
+                            const SizedBox(height: 20),
+                            Text(
+                              'SINAGER-SAT',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: palette.primary,
+                                letterSpacing: 2,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Seleccione el sistema al que desea ingresar',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.textSecondary,
+                                height: 1.4,
+                              ),
+                            ),
+                            if (_modoPruebas) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFF3CD),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: const Color(0xFFFFEEBA),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Modo pruebas y capacitación activo: servidor api.climbat.net',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF856404),
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 32),
+                            _SistemaCard(
+                              icon: Icons.assessment_rounded,
+                              title: tituloEdan,
+                              subtitle:
+                                  'Evaluación de Daños y Análisis de Necesidades',
+                              color: Palettes.edan.primary,
+                              enabled: true,
+                              onTap: () => _abrirLogin(context, SistemaApp.edan),
+                            ),
+                            if (mostrarRida) ...[
+                              const SizedBox(height: 14),
+                              _SistemaCard(
+                                icon: Icons.bar_chart_rounded,
+                                title: 'RIDA',
+                                subtitle: 'Registro de Información de Daños',
+                                color: Palettes.rida.primary,
+                                enabled: true,
+                                onTap: () =>
+                                    _abrirLogin(context, SistemaApp.rida),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -106,20 +187,70 @@ class SistemaSelectorScreen extends StatelessWidget {
     );
   }
 
-  void _abrirEdan(BuildContext context) =>
-      _abrirLogin(context, SistemaApp.edan);
-
-  void _abrirRida(BuildContext context) =>
-      _abrirLogin(context, SistemaApp.rida);
-
-  void _abrirEdanPruebas(BuildContext context) =>
-      _abrirLogin(context, SistemaApp.edanPruebas);
-
   /// El login configura el entorno del sistema y, si ya hay sesión guardada,
   /// entra directo; si no, muestra el formulario.
   void _abrirLogin(BuildContext context, SistemaApp sistema) {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => LoginScreen(sistema: sistema)),
+      MaterialPageRoute(
+        builder: (_) => LoginScreen(
+          sistema: sistema,
+          esPruebas: _modoPruebas,
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchPruebas extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _SwitchPruebas({required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    const activeColor = Color(0xFFB45309);
+    return Container(
+      padding: const EdgeInsets.only(left: 12, right: 4, top: 2, bottom: 2),
+      decoration: BoxDecoration(
+        color: value ? const Color(0xFFFFF7ED) : Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: value ? const Color(0xFFFED7AA) : AppColors.divider,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                'Pruebas',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: value ? activeColor : AppColors.textSecondary,
+                ),
+              ),
+              Text(
+                'Capacitación',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: value ? activeColor : AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          Switch.adaptive(
+            value: value,
+            onChanged: onChanged,
+            activeTrackColor: activeColor,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -130,7 +261,6 @@ class _SistemaCard extends StatelessWidget {
   final String subtitle;
   final Color color;
   final bool enabled;
-  final String? badge;
   final VoidCallback onTap;
 
   const _SistemaCard({
@@ -140,7 +270,6 @@ class _SistemaCard extends StatelessWidget {
     required this.color,
     required this.enabled,
     required this.onTap,
-    this.badge,
   });
 
   @override
@@ -180,45 +309,15 @@ class _SistemaCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            title,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: enabled
-                                  ? AppColors.textPrimary
-                                  : AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                        if (badge != null) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFF3CD),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: const Color(0xFFFFEEBA),
-                              ),
-                            ),
-                            child: Text(
-                              badge!,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF856404),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: enabled
+                            ? AppColors.textPrimary
+                            : AppColors.textSecondary,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(

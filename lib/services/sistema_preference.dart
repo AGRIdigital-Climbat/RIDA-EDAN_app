@@ -9,13 +9,6 @@ class SistemaPreference {
 
   static const String _kUltimoSistema = 'ultimo_sistema_app';
 
-  /// Entorno de servidor que corresponde a cada sistema.
-  static bool esPruebas(SistemaApp sistema) =>
-      sistema == SistemaApp.edanPruebas;
-
-  static SistemaApp desdeEntorno({required bool pruebas}) =>
-      pruebas ? SistemaApp.edanPruebas : SistemaApp.edan;
-
   static Future<void> guardar(SistemaApp sistema) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -26,11 +19,13 @@ class SistemaPreference {
   }
 
   /// Devuelve el último sistema guardado, o `null` si nunca se guardó.
+  /// Compatibilidad: el valor legado `edanPruebas` se interpreta como `edan`.
   static Future<SistemaApp?> leer() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final value = prefs.getString(_kUltimoSistema);
       if (value == null) return null;
+      if (value == 'edanPruebas') return SistemaApp.edan;
       for (final sistema in SistemaApp.values) {
         if (sistema.name == value) return sistema;
       }
