@@ -152,173 +152,182 @@ class _LoginScreenState extends State<LoginScreen> {
                 Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Image.asset(
-                            'assets/images/LOGO_VIDECI_1024.png',
-                            width: 100,
-                            height: 100,
-                            fit: BoxFit.contain,
-                          ),
-                          const SizedBox(height: 32),
-                          Text(
-                            'SINAGER-SAT',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: palette.primary,
-                              letterSpacing: 2,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            esRida ? 'RIDA' : 'EDAN',
-                            style: TextStyle(
-                              fontSize: 36,
-                              fontWeight: FontWeight.bold,
-                              color: palette.primary,
-                              letterSpacing: 2,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            esRida
-                                ? 'Registro de Información de Daños'
-                                : 'Evaluación de Daños y Análisis de Necesidades',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textSecondary,
-                              height: 1.3,
-                            ),
-                          ),
-                          if (esPruebas) ...[
-                            const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
+                    child: Center(
+                      child: ConstrainedBox(
+                        // En Windows la ventana es ancha: el formulario se
+                        // mantiene en un ancho cómodo en lugar de estirarse.
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Image.asset(
+                                'assets/images/LOGO_VIDECI_1024.png',
+                                width: 100,
+                                height: 100,
+                                fit: BoxFit.contain,
                               ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFF3CD),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: const Color(0xFFFFEEBA),
+                              const SizedBox(height: 32),
+                              Text(
+                                'SINAGER-SAT',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: palette.primary,
+                                  letterSpacing: 2,
                                 ),
                               ),
-                              child: const Text(
-                                'Modo pruebas y capacitación: los datos se guardan '
-                                'en api.climbat.net',
-                                textAlign: TextAlign.center,
+                              const SizedBox(height: 4),
+                              Text(
+                                esRida ? 'RIDA' : 'EDAN',
                                 style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF856404),
+                                  fontSize: 36,
+                                  fontWeight: FontWeight.bold,
+                                  color: palette.primary,
+                                  letterSpacing: 2,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                esRida
+                                    ? 'Registro de Información de Daños'
+                                    : 'Evaluación de Daños y Análisis de Necesidades',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
                                   height: 1.3,
                                 ),
                               ),
-                            ),
-                          ],
-                          const SizedBox(height: 48),
-                          CustomTextField(
-                            label: 'Carnet de identidad o usuario',
-                            hint: 'Ingrese su carnet o usuario',
-                            controller: _usuarioController,
-                            keyboardType: TextInputType.text,
-                            prefixIcon: const Icon(Icons.person_outline),
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Ingrese su carnet o usuario';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          CustomTextField(
-                            label: 'Contraseña',
-                            hint: 'Ingrese su contraseña',
-                            controller: _contrasenaController,
-                            obscureText: _obscurePassword,
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                              ),
-                              onPressed: () {
-                                setState(() {
-                                  _obscurePassword = !_obscurePassword;
-                                });
-                              },
-                            ),
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Ingrese su contraseña';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: () async {
-                                final result = await Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const ForgotPasswordScreen(),
+                              if (esPruebas) ...[
+                                const SizedBox(height: 12),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
                                   ),
-                                );
-                                if (result != null &&
-                                    result is Map<String, String>) {
-                                  setState(() {
-                                    _usuarioController.text = result['carnet']!;
-                                    _contrasenaController.text =
-                                        result['contrasena']!;
-                                  });
-                                }
-                              },
-                              child: const Text(
-                                '¿Olvidó su contraseña?',
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 13,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFF3CD),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: const Color(0xFFFFEEBA),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Modo pruebas y capacitación: los datos se guardan '
+                                    'en api.climbat.net',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF856404),
+                                      height: 1.3,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 48),
+                              CustomTextField(
+                                label: 'Carnet de identidad o usuario',
+                                hint: 'Ingrese su carnet o usuario',
+                                controller: _usuarioController,
+                                keyboardType: TextInputType.text,
+                                prefixIcon: const Icon(Icons.person_outline),
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Ingrese su carnet o usuario';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              CustomTextField(
+                                label: 'Contraseña',
+                                hint: 'Ingrese su contraseña',
+                                controller: _contrasenaController,
+                                obscureText: _obscurePassword,
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_off
+                                        : Icons.visibility,
+                                  ),
+                                  onPressed: () {
+                                    setState(() {
+                                      _obscurePassword = !_obscurePassword;
+                                    });
+                                  },
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Ingrese su contraseña';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: () async {
+                                    final result = await Navigator.of(context)
+                                        .push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                const ForgotPasswordScreen(),
+                                          ),
+                                        );
+                                    if (result != null &&
+                                        result is Map<String, String>) {
+                                      setState(() {
+                                        _usuarioController.text =
+                                            result['carnet']!;
+                                        _contrasenaController.text =
+                                            result['contrasena']!;
+                                      });
+                                    }
+                                  },
+                                  child: const Text(
+                                    '¿Olvidó su contraseña?',
+                                    style: TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 13,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Consumer<AuthProvider>(
-                            builder: (context, auth, child) {
-                              return CustomButton(
-                                text: 'Iniciar Sesión',
-                                onPressed: _handleLogin,
-                                isLoading: auth.isLoading,
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const RegisterScreen(),
-                                ),
-                              );
-                            },
-                            child: Text(
-                              '¿No tiene cuenta? Regístrese',
-                              style: TextStyle(
-                                color: palette.primary,
-                                fontWeight: FontWeight.w500,
+                              const SizedBox(height: 16),
+                              Consumer<AuthProvider>(
+                                builder: (context, auth, child) {
+                                  return CustomButton(
+                                    text: 'Iniciar Sesión',
+                                    onPressed: _handleLogin,
+                                    isLoading: auth.isLoading,
+                                  );
+                                },
                               ),
-                            ),
+                              const SizedBox(height: 16),
+                              TextButton(
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const RegisterScreen(),
+                                    ),
+                                  );
+                                },
+                                child: Text(
+                                  '¿No tiene cuenta? Regístrese',
+                                  style: TextStyle(
+                                    color: palette.primary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
