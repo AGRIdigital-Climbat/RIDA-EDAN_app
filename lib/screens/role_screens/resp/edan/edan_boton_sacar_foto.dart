@@ -917,18 +917,51 @@ class _SheetFotoState extends State<_SheetFoto> {
   @override
   void initState() {
     super.initState();
+    // Windows: intenta GPS automático (Windows Location API).
+    // Si falla → modo manual con prellenado de coordenadas previas.
+    // Móvil: GPS obligatorio.
     if (_isWindows) {
-      // Windows: prellenar con coordenadas previas si existen
+      _capturarCoordenadasWindows();
+    } else {
+      _capturarCoordenadas();
+    }
+  }
+
+  /// Windows: intenta GPS automático; si falla habilita entrada manual.
+  Future<void> _capturarCoordenadasWindows() async {
+    if (_capturando) return;
+    setState(() {
+      _capturando = true;
+      _reintentar = false;
+    });
+    final pos = await EdanBotonSacarFoto.capturarCoordenadas(
+      context,
+      precisionMinima: widget.precisionMinima,
+    );
+    if (!mounted) return;
+    if (pos != null) {
+      // GPS OK: usar coordenadas automáticas
+      setState(() {
+        _lat = pos.latitude;
+        _lon = pos.longitude;
+        _prec = pos.accuracy;
+        _capturando = false;
+      });
+      // Prellenar campos por si el usuario quiere editarlas
+      _latCtrl.text = pos.latitude.toStringAsFixed(6);
+      _lonCtrl.text = pos.longitude.toStringAsFixed(6);
+    } else {
+      // GPS falló: modo manual con prellenado de coordenadas previas
+      setState(() {
+        _reintentar = true;
+        _capturando = false;
+      });
       if (widget.latActual != 0) {
         _latCtrl.text = widget.latActual.toStringAsFixed(6);
       }
       if (widget.lonActual != 0) {
         _lonCtrl.text = widget.lonActual.toStringAsFixed(6);
       }
-    } else {
-      // Móvil: siempre se solicitan coordenadas GPS frescas al abrir el
-      // bottom sheet, sin reutilizar las ya guardadas en el ítem.
-      _capturarCoordenadas();
     }
   }
 
@@ -1117,10 +1150,9 @@ class _SheetFotoState extends State<_SheetFoto> {
   @override
   Widget build(BuildContext context) {
     const colorPrimario = AppColors.completed;
-    // Windows: "listo" cuando los campos de texto tienen valores
-    final bool coordsListas = _isWindows
-        ? (_latCtrl.text.isNotEmpty && _lonCtrl.text.isNotEmpty)
-        : (_lat != null && _lon != null);
+    // Windows: "listo" cuando hay coordenadas (GPS automático o manual válido)
+    // Móvil: "listo" cuando GPS capturó coordenadas
+    final bool coordsListas = (_lat != null && _lon != null);
     final bool tienefoto = widget.fotos.isNotEmpty;
 
     return Padding(
@@ -1240,8 +1272,11 @@ class _SheetFotoState extends State<_SheetFoto> {
   }
 
   Widget _coordenadasCard(Color verde, bool coordsListas) {
-    // Windows: campos editables de coordenadas
+    // Windows: si GPS OK → muestra coordenadas automáticas + botón Actualizar.
+    //           Si GPS falló → campos editables manuales + botón Reintentar GPS.
+    // Móvil: muestra coordenadas GPS + botón Reintentar si falló.
     if (_isWindows) {
+      final bool gpsOk = _lat != null && _lon != null && !_reintentar;
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
@@ -1249,79 +1284,145 @@ class _SheetFotoState extends State<_SheetFoto> {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.divider),
         ),
-        child: Form(
-          key: _coordFormKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.edit_location_alt, color: verde, size: 18),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Coordenadas del punto de muestreo',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(gpsOk ? Icons.location_on : Icons.edit_location_alt,
+                    color: verde, size: 18),
+                const SizedBox(width: 8),
+                Text(
+                  gpsOk
+                      ? 'Coordenadas automáticas (Windows Location API)'
+                      : 'Coordenadas del punto de muestreo',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (gpsOk) ...[
+              // GPS automático: muestra coordenadas (solo lectura) + botón Actualizar
               Row(
                 children: [
                   Expanded(
-                    child: TextFormField(
-                      controller: _latCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                      style: const TextStyle(fontSize: 13),
-                      decoration: InputDecoration(
-                        labelText: 'Latitud',
-                        hintText: 'ej: -16.500000',
-                        prefixIcon: const Icon(Icons.north, size: 16),
-                        isDense: true,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Req.';
-                        final n = double.tryParse(v.trim());
-                        if (n == null) return 'Inválido';
-                        if (n < -90 || n > 90) return '-90 a 90';
-                        return null;
-                      },
-                      onChanged: (_) => setState(() {}),
+                    child: _CoordDisplay(
+                      label: 'Latitud',
+                      value: _lat!.toStringAsFixed(6),
+                      icon: Icons.north,
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: TextFormField(
-                      controller: _lonCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                      style: const TextStyle(fontSize: 13),
-                      decoration: InputDecoration(
-                        labelText: 'Longitud',
-                        hintText: 'ej: -68.000000',
-                        prefixIcon: const Icon(Icons.east, size: 16),
-                        isDense: true,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Req.';
-                        final n = double.tryParse(v.trim());
-                        if (n == null) return 'Inválido';
-                        if (n < -180 || n > 180) return '-180 a 180';
-                        return null;
-                      },
-                      onChanged: (_) => setState(() {}),
+                    child: _CoordDisplay(
+                      label: 'Longitud',
+                      value: _lon!.toStringAsFixed(6),
+                      icon: Icons.east,
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _CoordDisplay(
+                      label: 'Precisión',
+                      value: '${_prec.toStringAsFixed(0)} m',
+                      icon: Icons.gps_fixed,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedButton.icon(
+                    onPressed: _capturando ? null : _capturarCoordenadasWindows,
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: const Text('Actualizar GPS'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: verde,
+                      side: BorderSide(color: verde),
+                    ),
+                  ),
+                ],
+              ),
+            ] else ...[
+              // Fallback manual: campos editables + botón Reintentar GPS
+              Form(
+                key: _coordFormKey,
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _latCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                            style: const TextStyle(fontSize: 13),
+                            decoration: InputDecoration(
+                              labelText: 'Latitud',
+                              hintText: 'ej: -16.500000',
+                              prefixIcon: const Icon(Icons.north, size: 16),
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                            ),
+                            validator: (v) {
+                              if (v == null || v.trim().isEmpty) return 'Req.';
+                              final n = double.tryParse(v.trim());
+                              if (n == null) return 'Inválido';
+                              if (n < -90 || n > 90) return '-90 a 90';
+                              return null;
+                            },
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _lonCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                            style: const TextStyle(fontSize: 13),
+                            decoration: InputDecoration(
+                              labelText: 'Longitud',
+                              hintText: 'ej: -68.000000',
+                              prefixIcon: const Icon(Icons.east, size: 16),
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                            ),
+                            validator: (v) {
+                              if (v == null || v.trim().isEmpty) return 'Req.';
+                              final n = double.tryParse(v.trim());
+                              if (n == null) return 'Inválido';
+                              if (n < -180 || n > 180) return '-180 a 180';
+                              return null;
+                            },
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _capturando ? null : _capturarCoordenadasWindows,
+                        icon: const Icon(Icons.gps_fixed, size: 16),
+                        label: const Text('Obtener GPS automático'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: verde,
+                          side: BorderSide(color: verde),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
-          ),
+          ],
         ),
       );
     }
@@ -1401,6 +1502,59 @@ class _SheetFotoState extends State<_SheetFoto> {
         ),
       ),
       child: contenido,
+    );
+  }
+}
+
+/// Widget para mostrar una coordenada en modo solo-lectura (Windows GPS automático).
+class _CoordDisplay extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+
+  const _CoordDisplay({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 14, color: AppColors.textSecondary),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

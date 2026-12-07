@@ -8,19 +8,23 @@ import 'permission_service.dart';
 
 /// Servicio de ubicación multiplataforma.
 /// - Android/iOS: GPS real via geolocator
-/// - Windows: ingreso manual de coordenadas
+/// - Windows: GPS via Windows Location API (Wi-Fi/IP/geolocalización)
+///   con fallback a ingreso manual si falla/usuario cancela.
 class LocationService {
   static final LocationService _instance = LocationService._();
   factory LocationService() => _instance;
   LocationService._();
 
   /// Retorna la ubicación actual según la plataforma.
-  /// - Windows: posición fija (aprox. Bolívia) para testing.
+  /// - Windows: intenta Windows Location API; si falla → diálogo manual.
   /// - Android/iOS: GPS real via geolocator.
   Future<Position?> getCurrentLocation() async {
     if (Platform.isWindows) {
-      // Windows: Forzar ingreso manual/posición fija para testing/talleres
-      return _manualLocationWindows();
+      // Windows: intenta GPS via geolocator (Windows Location API).
+      final pos = await _getLocationByGPS();
+      if (pos != null) return pos;
+      // Fallback: diálogo manual si GPS no disponible/usuario cancela.
+      return null; // El llamador ofrece manualLocationDialog
     }
     return await _getLocationByGPS();
   }
@@ -138,34 +142,11 @@ class LocationService {
     return null;
   }
 
-  /// Windows: posición fija para testing/talleres.
-  /// THESE COORDINATES ARE MANUALLY SET for testing purposes only.
-  /// To change them, edit the values below directly.
-  /// NOT obtained via geolocator - user inputs them manually.
-  /// Bolívia: coordenadas aproximadas para testing (La Paz approx.).
-  Position?_manualLocationWindows() {
-    return Position(
-      latitude: -16.2902, // LatitudBolivia (La Paz approx.)
-      longitude: -63.5887, // LongitudBolivia (La Paz approx.)
-      timestamp: DateTime.now(),
-      /// Accuracy alta para entrada manual: since user enters coords directly,
-      /// precision de 30m no es requerida ni garantizada.
-      /// Se usa un valor alto para indicar "aproximado por entrada manual".
-      accuracy: 100000.0, // Accuracy alta - entrada manual, no GPS preciso
-      altitude: 0.0,
-      altitudeAccuracy: 0.0,
-      heading: 0.0,
-      headingAccuracy: 0.0,
-      speed: 0.0,
-      speedAccuracy: 0.0,
-    );
-  }
-
-  /// GPS para Android/iOS.
+  /// GPS para Android/iOS/Windows (Windows Location API).
   ///
   /// Orden (sin "última posición conocida"):
-  /// 1) Proveedor por defecto (red/fused): hasta 5 intentos.
-  /// 2) GPS forzado (satélite, sin red): hasta 5 intentos.
+  /// 1) Proveedor por defecto (red/fused/Windows): hasta 5 intentos.
+  /// 2) GPS forzado (satélite, sin red): hasta 5 intentos (no aplica Windows).
   /// Si todo falla, retorna null para que el llamador ofrezca captura manual.
   Future<Position?> _getLocationByGPS() async {
     try {
@@ -189,6 +170,12 @@ class LocationService {
               accuracy: LocationAccuracy.high,
               timeLimit: Duration(seconds: 8),
             );
+          } else if (Platform.isWindows) {
+            // Windows Location API (Wi-Fi, IP, GPS hardware).
+            settings = LocationSettings(
+              accuracy: LocationAccuracy.high,
+              timeLimit: Duration(seconds: 10),
+            );
           } else {
             settings = LocationSettings(
               accuracy: LocationAccuracy.high,
@@ -201,57 +188,44 @@ class LocationService {
         await Future.delayed(const Duration(seconds: 1));
       }
 
-      // 2) Sin red (GPS forzado por satélite).
-      for (int i = 0; i < 5; i++) {
-        try {
-          LocationSettings settings;
-          if (Platform.isAndroid) {
-            settings = AndroidSettings(
-              accuracy: LocationAccuracy.high,
-              forceLocationManager: true,
-              timeLimit: Duration(seconds: 8),
-            );
-          } else if (Platform.isIOS || Platform.isMacOS) {
-            settings = AppleSettings(
-              accuracy: LocationAccuracy.high,
-              timeLimit: Duration(seconds: 8),
-            );
-          } else {
-            settings = LocationSettings(
-              accuracy: LocationAccuracy.high,
-              timeLimit: Duration(seconds: 8),
-            );
-          }
-          final pos = await Geolocator.getCurrentPosition(locationSettings: settings);
-          return pos;
-        } catch (_) {}
-        await Future.delayed(const Duration(seconds: 1));
+      // 2) Sin red (GPS forzado por satélite) — solo Android/iOS.
+      // Windows no tiene forceLocationManager; saltamos esta fase.
+      if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
+        for (int i = 0; i < 5; i++) {
+          try {
+            LocationSettings settings;
+            if (Platform.isAndroid) {
+              settings = AndroidSettings(
+                accuracy: LocationAccuracy.high,
+                forceLocationManager: true,
+                timeLimit: Duration(seconds: 8),
+              );
+            } else {
+              settings = AppleSettings(
+                accuracy: LocationAccuracy.high,
+                timeLimit: Duration(seconds: 8),
+              );
+            }
+            final pos = await Geolocator.getCurrentPosition(locationSettings: settings);
+            return pos;
+          } catch (_) {}
+          await Future.delayed(const Duration(seconds: 1));
+        }
       }
     } catch (_) {}
     return null;
   }
 
   /// Stream de ubicación actualizado según la plataforma.
-  /// - Windows: posición fija cada 30 segundos para testing.
-  ///   Accuracy alta para entrada manual (no GPS preciso).
+  /// - Windows: GPS via Windows Location API (geolocator stream).
   /// - Android/iOS: GPS real con alta precisión.
   Stream<Position> getLocationStream() {
     if (Platform.isWindows) {
-      // Windows: Para testing/talleres, retornar posición fija cada 30 seg
-      // Accuracy alta para entrada manual (no GPS preciso)
-      return Stream.periodic(
-        const Duration(seconds: 30),
-        (_) => Position(
-          latitude: -16.2902, // LatitudBolivia (La Paz approx.)
-          longitude: -63.5887, // LongitudBolivia (La Paz approx.)
-          timestamp: DateTime.now(),
-          accuracy: 100000.0, // Accuracy alta - entrada manual, no GPS preciso
-          altitude: 0.0,
-          altitudeAccuracy: 0.0,
-          heading: 0.0,
-          headingAccuracy: 0.0,
-          speed: 0.0,
-          speedAccuracy: 0.0,
+      // Windows Location API (Wi-Fi/IP/GPS hardware) via geolocator.
+      return Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 10,
         ),
       );
     }
