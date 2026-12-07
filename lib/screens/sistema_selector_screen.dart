@@ -3,8 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../config/app_roles.dart';
 import '../config/app_sistemas.dart';
+import '../config/api_config.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
+import '../providers/reporte_provider.dart';
+import '../services/database_helper.dart';
 import 'login_screen.dart';
 
 /// Pantalla de entrada para elegir a qué sistema ingresar.
@@ -24,13 +27,14 @@ class _SistemaSelectorScreenState extends State<SistemaSelectorScreen> {
   @override
   void initState() {
     super.initState();
-    // Por defecto usa el servidor principal de SINAGER-SAT.
-    _modoPruebas = false;
+    // El switch refleja el entorno ACTIVO (si la app se cerró en modo
+    // pruebas, al reabrirla el switch debe aparecer encendido).
+    _modoPruebas = ApiConfig.esPruebas;
   }
 
   Future<void> _cambiarModoPruebas(bool activar) async {
     if (!activar) {
-      setState(() => _modoPruebas = false);
+      await _confirmarYAplicarCambio(false);
       return;
     }
 
@@ -39,7 +43,11 @@ class _SistemaSelectorScreenState extends State<SistemaSelectorScreen> {
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Modo de pruebas'),
-          content: const Text('¿Está seguro de ingresar al modo de pruebas?'),
+          content: const Text(
+            '¿Está seguro de ingresar al modo de pruebas?\n\n'
+            'Se limpiará la caché local y deberá iniciar sesión con las '
+            'credenciales del servidor de pruebas.',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -56,8 +64,73 @@ class _SistemaSelectorScreenState extends State<SistemaSelectorScreen> {
 
     if (!mounted) return;
     if (confirmar == true) {
-      setState(() => _modoPruebas = true);
+      await _aplicarCambioEntorno(true);
     }
+  }
+
+  /// Volver al entorno OFICIAL también limpia la caché y pide login.
+  Future<void> _confirmarYAplicarCambio(bool pruebas) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Volver al entorno oficial'),
+          content: const Text(
+            '¿Salir del modo de pruebas?\n\n'
+            'Se limpiará la caché local y deberá iniciar sesión con sus '
+            'credenciales del servidor oficial.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Aceptar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted) return;
+    if (confirmar == true) {
+      await _aplicarCambioEntorno(pruebas);
+    }
+  }
+
+  /// Aplica el cambio de servidor de inmediato: limpia la caché local (BD
+  /// cerrada y sesión/credenciales del entorno destino borradas), vacía los
+  /// catálogos en memoria y VERIFICA que la BD apunta al archivo del entorno
+  /// elegido. El resultado se muestra al usuario y queda en el registro.
+  Future<void> _aplicarCambioEntorno(bool pruebas) async {
+    if (!mounted) return;
+    final auth = context.read<AuthProvider>();
+    final bdOk = await auth.cambiarEntornoActivo(pruebas: pruebas);
+    if (!mounted) return;
+    // Vacía catálogos/geografía en memoria y los recarga desde la BD del
+    // entorno activo (ya reabierta por cambiarEntornoActivo).
+    await context.read<ReporteProvider>().limpiarCatalogosMemoria();
+    if (!mounted) return;
+    setState(() => _modoPruebas = ApiConfig.esPruebas);
+
+    final nombreBd = DatabaseHelper.nombreArchivoDbParaEnv(pruebas);
+    final entorno = pruebas
+        ? 'PRUEBAS y Capacitación (api.climbat.net)'
+        : 'OFICIAL (sinagersat.defensacivil.gob.bo)';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          bdOk
+              ? 'Entorno $entorno activo · caché limpiada · BD: $nombreBd'
+              : 'Entorno $entorno activo, pero NO se pudo verificar la base '
+                  'de datos local ($nombreBd). Revise el registro.',
+        ),
+        backgroundColor: bdOk ? const Color(0xFF2E7D32) : AppColors.error,
+        duration: const Duration(seconds: 5),
+      ),
+    );
   }
 
   @override
@@ -100,7 +173,7 @@ class _SistemaSelectorScreenState extends State<SistemaSelectorScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Image.asset(
-                              'assets/images/LOGO_VIDECI_1024.png',
+                              'assets/images/logo_sinager.png',
                               width: 88,
                               height: 88,
                               fit: BoxFit.contain,

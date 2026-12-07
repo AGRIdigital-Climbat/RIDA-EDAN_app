@@ -167,6 +167,10 @@ class AuthService {
     return _authEnvPruebas;
   }
 
+  /// Entorno (servidor) activo en este momento. Es la fuente de verdad para
+  /// saber si el selector Pruebas/Oficial cambió el entorno o no.
+  bool get entornoActivoEsPruebas => ApiConfig.esPruebas;
+
   bool? _authEnvPruebas;
 
   String _envTag([bool? pruebas]) =>
@@ -183,11 +187,21 @@ class AuthService {
     _api.setToken(null);
   }
 
-  /// Configura el servidor (principal/pruebas). Preserva las sesiones de ambos
-  /// entornos: al cambiar, carga la sesión del entorno destino si existe; si no,
-  /// deja la app sin sesión activa en ese entorno (la UI debe ir a login) sin
-  /// borrar la sesión del otro entorno.
-  Future<bool> configurarEntorno({required bool pruebas}) async {
+  /// Configura el servidor (principal/pruebas).
+  ///
+  /// - Cambio de entorno (`cambio=true`, el usuario movió el switch
+  ///   Pruebas/Capacitación): se cierra la BD del entorno anterior y se BORRA
+  ///   la sesión/credenciales guardadas del entorno destino. Entrar a
+  ///   Pruebas o volver a Oficial SIEMPRE pide usuario y contraseña: nunca
+  ///   auto-ingresa con credenciales de la otra instalación/entorno.
+  /// - Mismo entorno (`cambio=false`): si [restaurarSesion] es `true`
+  ///   (comportamiento de sesiones persistentes al reabrir la app o volver a
+  ///   entrar al mismo sistema), restaura la sesión guardada del entorno.
+  ///   Con `false` no restaura nada y deja la app sin sesión activa.
+  Future<bool> configurarEntorno({
+    required bool pruebas,
+    bool restaurarSesion = true,
+  }) async {
     final cambio = ApiConfig.esPruebas != pruebas;
     ApiConfig.configurarServidor(pruebas: pruebas);
     _prefs ??= await SharedPreferences.getInstance();
@@ -197,6 +211,16 @@ class AuthService {
         await DatabaseHelper.instance.resetForEnvChange();
       } catch (_) {}
       _clearInMemorySession();
+      // Limpia la sesión guardada del entorno destino (token, credenciales y
+      // perfil): tras un cambio de entorno el login es obligatorio.
+      try {
+        await logout();
+      } catch (_) {}
+      return false;
+    }
+    if (!restaurarSesion) {
+      _clearInMemorySession();
+      return false;
     }
 
     final token = await _storage.read(key: _sk('auth_token', pruebas: pruebas));

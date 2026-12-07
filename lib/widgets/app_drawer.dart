@@ -77,7 +77,7 @@ class AppDrawer extends StatelessWidget {
               padding: const EdgeInsets.all(5),
               child: Image.asset(
                 // Mismo icono que el launcher de la app (coherencia de marca).
-                'assets/images/LOGO_VIDECI_1024.png',
+                'assets/images/logo_sinager.png',
                 fit: BoxFit.contain,
               ),
             ),

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_roles.dart';
 import '../services/app_logger.dart';
 import '../services/auth_service.dart';
+import '../services/database_helper.dart';
 import '../services/api/edan_api_v2.dart';
 import '../services/edan_sync_service.dart';
 import '../services/edan/edan_store_v2.dart';
@@ -236,13 +237,19 @@ class AuthProvider extends ChangeNotifier {
     await prefs.setBool('$_kFirstSyncPrefix$userId', true);
   }
 
-  Future<bool> configurarEntorno({required bool pruebas}) async {
+  Future<bool> configurarEntorno({
+    required bool pruebas,
+    bool restaurarSesion = true,
+  }) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
     final prevEnv = _authService.authEnvPruebas;
     final estabaAutenticado = _authService.isAuthenticated;
-    final ok = await _authService.configurarEntorno(pruebas: pruebas);
+    final ok = await _authService.configurarEntorno(
+      pruebas: pruebas,
+      restaurarSesion: restaurarSesion,
+    );
     _isLoading = false;
     if (!ok) {
       _error = 'Debe iniciar sesión en el servidor seleccionado';
@@ -256,6 +263,58 @@ class AuthProvider extends ChangeNotifier {
     }
     notifyListeners();
     return ok;
+  }
+
+  /// Entorno (servidor) activo en este momento.
+  bool get entornoActivoEsPruebas => _authService.entornoActivoEsPruebas;
+
+  /// Aplica el cambio de entorno (Pruebas/Capacitación ↔ Oficial) desde el
+  /// selector, APLICÁNDOLO de inmediato:
+  ///
+  /// - Limpia la caché: cierra la BD del entorno anterior, borra la sesión en
+  ///   memoria y las credenciales guardadas del entorno destino (el siguiente
+  ///   paso siempre es el login).
+  /// - Verifica que la BD local quedó apuntando al ARCHIVO del entorno
+  ///   elegido (pruebas: `rea_database.db`, oficial:
+  ///   `rea_database_principal.db`) y registra el resultado en el log global.
+  ///
+  /// Devuelve `true` si la verificación de la BD fue correcta.
+  Future<bool> cambiarEntornoActivo({required bool pruebas}) async {
+    final cambio = _authService.entornoActivoEsPruebas != pruebas;
+    if (!cambio) return true;
+    try {
+      await _authService.configurarEntorno(
+        pruebas: pruebas,
+        restaurarSesion: false,
+      );
+    } catch (e) {
+      AppLogger.instance.sync(
+        titulo: 'Cambio de entorno FALLIDO (${pruebas ? 'PRUEBAS' : 'OFICIAL'})',
+        detalle: e.toString(),
+        nivel: AppLogLevel.error,
+      );
+      return false;
+    }
+    notifyListeners();
+
+    // Verificación de la BD: abrir la base del entorno activo y comprobar
+    // que el archivo es el correspondiente.
+    final esperado = DatabaseHelper.nombreArchivoDbParaEnv(pruebas);
+    var bdOk = false;
+    String detalleBd;
+    try {
+      final db = await DatabaseHelper.instance.database;
+      bdOk = db.path.endsWith(esperado);
+      detalleBd = '${db.path} (esperado .../$esperado)';
+    } catch (e) {
+      detalleBd = 'ERROR al abrir la BD: $e';
+    }
+    AppLogger.instance.sync(
+      titulo: 'Cambio de entorno: ${pruebas ? 'PRUEBAS' : 'OFICIAL'}',
+      detalle: 'bd=$detalleBd · verificación=${bdOk ? 'OK' : 'FALLIDA'}',
+      nivel: bdOk ? AppLogLevel.info : AppLogLevel.warn,
+    );
+    return bdOk;
   }
 
   Future<void> logout() async {

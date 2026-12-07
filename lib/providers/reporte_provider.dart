@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../config/api_config.dart';
 import '../models/reporte.dart';
 import '../models/departamento.dart';
 import '../models/provincia.dart';
@@ -18,8 +19,17 @@ class ReporteProvider extends ChangeNotifier {
   final ApiService _api = ApiService.instance;
   final SyncManager _syncManager = SyncManager.instance;
 
-  /// Marca por DISPOSITIVO: ¿los catálogos generales ya se bajaron y guardaron?
+  /// Marca por DISPOSITIVO y ENTORNO: ¿los catálogos generales ya se bajaron
+  /// y guardaron en la BD del entorno activo? La BD es por entorno
+  /// (`rea_database.db` / `rea_database_principal.db`), así que la marca
+  /// también debe serlo: una marca global de dispositivo dejaba el segundo
+  /// entorno SIN catálogos (listas vacías en UI y fallos de sincronización)
+  /// porque "ya estaba descargado" para el dispositivo.
   static const String _kCatalogsSyncKey = 'catalogs_generales_sync';
+
+  /// Clave de la marca para el entorno activo.
+  String get _catalogsSyncKeyActual =>
+      '${_kCatalogsSyncKey}_${ApiConfig.esPruebas ? 'pruebas' : 'principal'}';
 
   List<Departamento> _departamentos = [];
   List<Provincia> _provincias = [];
@@ -140,16 +150,21 @@ class ReporteProvider extends ChangeNotifier {
     EdanStoreV2.instance.avisarCatalogos();
   }
 
-  /// Baja y guarda en SQLite los catalogos generales (compartidos por los roles
-  /// 6 y 7) UNA SOLA VEZ por dispositivo (marca `catalogs_generales_sync`). En
-  /// reaperturas se leen de SQLite; el boton "Actualizar catalogos" del Perfil
-  /// los vuelve a descargar a mano.
+  /// Baja y guarda en SQLite los catalogos generales (compartidos por los
+  /// roles 6 y 7) UNA SOLA VEZ por dispositivo Y POR ENTORNO (marca
+  /// `catalogs_generales_sync_<entorno>`). En reaperturas se leen de SQLite;
+  /// el boton "Actualizar catalogos" del Perfil los vuelve a descargar a mano.
+  /// La marca antigua sin sufijo (`catalogs_generales_sync`) se respeta como
+  /// "ya descargado" para no re-descargar en equipos que ya la tenían.
   Future<void> _descargarCatalogosGenerales() async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_kCatalogsSyncKey) ?? false) return;
+    final hecho = prefs.getBool(_catalogsSyncKeyActual) ??
+        prefs.getBool(_kCatalogsSyncKey) ??
+        false;
+    if (hecho) return;
     await fetchAndCacheCatalogs();
     if (_catalogsAllOk) {
-      await prefs.setBool(_kCatalogsSyncKey, true);
+      await prefs.setBool(_catalogsSyncKeyActual, true);
     }
   }
 
@@ -237,6 +252,38 @@ class ReporteProvider extends ChangeNotifier {
       _municipios = previos;
     }
     _isLoadingMunicipios = false;
+    notifyListeners();
+  }
+
+  /// Limpia la caché EN MEMORIA (catálogos, geografía y censo) tras un cambio
+  /// de entorno Pruebas/Oficial: las listas pertenecían a la BD del entorno
+  /// anterior y mantenerlas mostraba datos mezclados o listas "fantasma".
+  /// Inmediatamente después recarga desde la BD del entorno activo (la BD ya
+  /// fue reabierta para el nuevo entorno antes de llamar este método).
+  Future<void> limpiarCatalogosMemoria() async {
+    _departamentos = [];
+    _provincias = [];
+    _municipios = [];
+    _estados = [];
+    _estadosEdan = [];
+    _categorias = [];
+    _tiposEvento = [];
+    _tiposLocalidad = [];
+    _cultivos = [];
+    _pecuarioGrupos = [];
+    _gruposVulnerables = [];
+    _gruposEtarios = [];
+    _tiposRepositorio = [];
+    _municipioGeojson = null;
+    _censoMunicipioCache.clear();
+    _geoError = false;
+    _provinciasError = false;
+    _municipiosError = false;
+    _catalogsAllOk = true;
+    _downloadPhase = '';
+    _isInitializing = false;
+    notifyListeners();
+    await loadCatalogsLocal();
     notifyListeners();
   }
 

@@ -63,6 +63,12 @@ class DatabaseHelper {
     return esPruebas ? 'rea_database.db' : 'rea_database_principal.db';
   }
 
+  /// Nombre del archivo SQLite que usará el entorno indicado. Público para
+  /// que el cambio de entorno (Pruebas/Capacitación) pueda VERIFICAR que la
+  /// BD quedó apuntando al archivo correcto.
+  static String nombreArchivoDbParaEnv(bool esPruebas) =>
+      _nombreDbParaEnv(esPruebas);
+
   Future<Database> _initDatabase() async {
     final nombreDb = _nombreDbParaEnv(ApiConfig.esPruebas);
     final path = rutaDePrueba ?? join(await _localDbPath(), nombreDb);

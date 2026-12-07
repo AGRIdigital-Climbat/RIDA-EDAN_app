@@ -163,7 +163,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Image.asset(
-                                'assets/images/LOGO_VIDECI_1024.png',
+                                'assets/images/logo_sinager.png',
                                 width: 100,
                                 height: 100,
                                 fit: BoxFit.contain,
