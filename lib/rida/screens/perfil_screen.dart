@@ -1,8 +1,9 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/theme.dart';
 import '../../services/app_logger_ui.dart';
+import '../../widgets/boton_volver.dart';
 import '../../widgets/perfil_tab.dart';
 import '../providers/auth_provider.dart';
 import '../providers/sync_provider.dart';
@@ -18,7 +19,9 @@ class PerfilScreen extends StatelessWidget {
       backgroundColor: PaletteScope.of(context).background,
       appBar: AppBar(
         title: const Text('Perfil'),
-        automaticallyImplyLeading: false,
+        // En escritorio no hay botón físico de "atrás": cuando RIDA se abrió
+        // desde EDAN mostramos la flecha para poder regresar.
+        automaticallyImplyLeading: BotonVolver.esEscritorio,
       ),
       body: SafeArea(
         child: Column(
@@ -78,10 +81,7 @@ class _RidaSyncBar extends StatelessWidget {
             : () async {
                 final r = await context.read<RidaSyncProvider>().sincronizar();
                 if (!context.mounted) return;
-                showAppSnackBar(
-                  context,
-                  SnackBar(content: Text(r.mensaje)),
-                );
+                showAppSnackBar(context, SnackBar(content: Text(r.mensaje)));
               },
         icon: sync.sincronizando
             ? const SizedBox(
