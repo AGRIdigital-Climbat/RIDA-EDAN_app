@@ -41,7 +41,14 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            // Sin key.properties no hay keystore de release: se firma con la clave
+            // debug para poder instalar el APK de pruebas en dispositivos.
+            // Para distribuir, crear android/key.properties con el keystore real.
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
