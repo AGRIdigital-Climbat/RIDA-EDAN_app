@@ -24,9 +24,17 @@ class RidaEntry extends StatefulWidget {
 class _RidaEntryState extends State<RidaEntry> {
   final ShellProvider _shell = ShellProvider();
 
+  /// Evita disparar más de una redirección al selector de sistema.
+  bool _redirigido = false;
+
   @override
   void initState() {
     super.initState();
+    // Limpia el estado de una entrada anterior ANTES del primer build: un
+    // `sinSesion` viejo (logout/sesión expirada) no debe rebotar al selector
+    // cuando la sesión compartida de AppREA sigue activa.
+    RidaAuthProvider.instance.prepararEntrada();
+    RidaAuthProvider.instance.addListener(_alCambiarEstadoSesion);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await RidaConnectivityProvider.instance.inicializar();
       await RidaSyncProvider.instance.inicializar();
@@ -34,8 +42,24 @@ class _RidaEntryState extends State<RidaEntry> {
     });
   }
 
+  /// Redirige al selector únicamente cuando el estado `sinSesion` es real
+  /// (la inicialización ya terminó sin sesión, hubo logout o expiró el token).
+  void _alCambiarEstadoSesion() {
+    if (!mounted || _redirigido) return;
+    if (RidaAuthProvider.instance.estado != EstadoSesion.sinSesion) return;
+    _redirigido = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const SistemaSelectorScreen()),
+        (_) => false,
+      );
+    });
+  }
+
   @override
   void dispose() {
+    RidaAuthProvider.instance.removeListener(_alCambiarEstadoSesion);
     _shell.dispose();
     super.dispose();
   }
@@ -87,15 +111,8 @@ class _RidaRouter extends StatelessWidget {
           body: Center(child: CircularProgressIndicator()),
         );
       case EstadoSesion.sinSesion:
-        // Sesión AppREA perdida/expirada: volver al login.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) {
-            Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => const SistemaSelectorScreen()),
-              (_) => false,
-            );
-          }
-        });
+        // La navegación al selector la decide `_RidaEntryState` escuchando al
+        // provider (estado real, no el de un build anterior).
         return const Scaffold(
           body: Center(child: CircularProgressIndicator()),
         );

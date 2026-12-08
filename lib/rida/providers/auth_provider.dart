@@ -91,6 +91,18 @@ class RidaAuthProvider extends ChangeNotifier {
     RidaApiService.instance.setToken(_app.currentToken?.accessToken);
   }
 
+  /// Descarta el estado que quedó de una entrada anterior al módulo
+  /// (por ejemplo `sinSesion` tras un logout o una sesión expirada).
+  ///
+  /// Se llama desde `RidaEntry.initState`, ANTES del primer build: si el
+  /// router leyera ese estado viejo interpretaría que no hay sesión y
+  /// rebotaría al selector de sistema aunque la sesión compartida de AppREA
+  /// siga activa.
+  void prepararEntrada() {
+    _estado = EstadoSesion.inicializando;
+    _error = null;
+  }
+
   /// Inicializa RIDA usando la sesión ya autenticada de AppREA.
   Future<void> inicializar() async {
     _estado = EstadoSesion.inicializando;
