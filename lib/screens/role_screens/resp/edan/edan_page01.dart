@@ -590,16 +590,20 @@ class _EdanPage01State extends State<EdanPage01> {
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(width: 8),
-            ChoiceChip(
-              label: const Text('Urbano'),
-              selected: _ambitoLugar == 'urbano',
-              onSelected: (_) => _onAmbitoCambiado('urbano'),
+            Flexible(
+              child: ChoiceChip(
+                label: const Text('Urbano'),
+                selected: _ambitoLugar == 'urbano',
+                onSelected: (_) => _onAmbitoCambiado('urbano'),
+              ),
             ),
             const SizedBox(width: 8),
-            ChoiceChip(
-              label: const Text('Rural'),
-              selected: _ambitoLugar == 'rural',
-              onSelected: (_) => _onAmbitoCambiado('rural'),
+            Flexible(
+              child: ChoiceChip(
+                label: const Text('Rural'),
+                selected: _ambitoLugar == 'rural',
+                onSelected: (_) => _onAmbitoCambiado('rural'),
+              ),
             ),
           ],
         ),
@@ -659,68 +663,72 @@ class _EdanPage01State extends State<EdanPage01> {
     return Container(
       margin: const EdgeInsets.only(top: 6),
       constraints: const BoxConstraints(maxHeight: 220),
-      decoration: BoxDecoration(
+      child: Material(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.divider),
-      ),
-      child: cargandoVacio
-          ? const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: const BorderSide(color: AppColors.divider),
+        ),
+        child: cargandoVacio
+            ? const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 ),
-              ),
-            )
-          : ListView.separated(
-              shrinkWrap: true,
-              itemCount: visibles.length +
-                  (totalFiltrados > visibles.length ? 1 : 0) +
-                  (totalFiltrados == 0 ? 1 : 0) +
-                  1,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (ctx, i) {
-                if (i < visibles.length) {
-                  final item = visibles[i];
+              )
+            : ListView.separated(
+                shrinkWrap: true,
+                itemCount: visibles.length +
+                    (totalFiltrados > visibles.length ? 1 : 0) +
+                    (totalFiltrados == 0 ? 1 : 0) +
+                    1,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (ctx, i) {
+                  if (i < visibles.length) {
+                    final item = visibles[i];
+                    return ListTile(
+                      dense: true,
+                      title: Text(item['nombre']?.toString() ?? ''),
+                      onTap: () => _seleccionarLugar(item),
+                    );
+                  }
+                  if (totalFiltrados > visibles.length &&
+                      i == visibles.length) {
+                    return Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(
+                        'Mostrando ${visibles.length} de $totalFiltrados. Escribe para filtrar…',
+                        style: const TextStyle(
+                            fontSize: 11, fontStyle: FontStyle.italic),
+                      ),
+                    );
+                  }
+                  if (totalFiltrados == 0 && i == visibles.length) {
+                    return const Padding(
+                      padding: EdgeInsets.fromLTRB(10, 8, 10, 0),
+                      child: Text(
+                        'Sin coincidencias: usa «Otro» abajo para confirmar.',
+                        style: TextStyle(
+                            fontSize: 11, fontStyle: FontStyle.italic),
+                      ),
+                    );
+                  }
                   return ListTile(
                     dense: true,
-                    title: Text(item['nombre']?.toString() ?? ''),
-                    onTap: () => _seleccionarLugar(item),
+                    leading: const Icon(Icons.edit_outlined, size: 18),
+                    title: Text(_nombreController.text.trim().isEmpty
+                        ? 'Otro (escribe el nombre en el campo)'
+                        : 'Otro: usar «${_nombreController.text.trim()}»'),
+                    onTap: _confirmarOtro,
                   );
-                }
-                if (totalFiltrados > visibles.length && i == visibles.length) {
-                  return Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      'Mostrando ${visibles.length} de $totalFiltrados. Escribe para filtrar…',
-                      style: const TextStyle(
-                          fontSize: 11, fontStyle: FontStyle.italic),
-                    ),
-                  );
-                }
-                if (totalFiltrados == 0 && i == visibles.length) {
-                  return const Padding(
-                    padding: EdgeInsets.fromLTRB(10, 8, 10, 0),
-                    child: Text(
-                      'Sin coincidencias: usa «Otro» abajo para confirmar.',
-                      style:
-                          TextStyle(fontSize: 11, fontStyle: FontStyle.italic),
-                    ),
-                  );
-                }
-                return ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.edit_outlined, size: 18),
-                  title: Text(_nombreController.text.trim().isEmpty
-                      ? 'Otro (escribe el nombre en el campo)'
-                      : 'Otro: usar «${_nombreController.text.trim()}»'),
-                  onTap: _confirmarOtro,
-                );
-              },
-            ),
+                },
+              ),
+      ),
     );
   }
 
