@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../config/api_config.dart';
 import '../config/theme.dart';
@@ -11,6 +10,7 @@ import '../services/api/edan_api_v2.dart';
 import '../services/api_service.dart';
 import '../services/edan/edan_store_v2.dart';
 import '../services/edan_secciones_registry.dart';
+import '../services/local_paths.dart';
 import '../services/app_logger_ui.dart';
 
 /// Galería de fotos EDAN compartida por el rol 7 (sus localidades) y el rol 6
@@ -545,9 +545,7 @@ class EdanGaleriaViewState extends State<EdanGaleriaView>
       if (bytes == null || bytes.isEmpty) {
         throw StateError('el servidor no devolvió la imagen');
       }
-      final dir = await getApplicationDocumentsDirectory();
-      final carpeta = Directory('${dir.path}/report_photos');
-      if (!await carpeta.exists()) await carpeta.create(recursive: true);
+      final carpeta = await LocalPaths.carpetaFotos();
       final nombre = '${f.uuidFotografia}${_extension(f.rutaServidor)}';
       final tmp = File('${carpeta.path}/$nombre.tmp');
       await tmp.writeAsBytes(bytes, flush: true);

@@ -13,6 +13,7 @@ import '../services/image_service.dart';
 import '../services/sistema_preference.dart';
 import '../services/sync_manager.dart';
 import '../rida/rida_entry.dart';
+import '../rida/services/database_helper.dart' as rida_db;
 import '../screens/sistema_selector_screen.dart';
 import '../services/app_logger_ui.dart';
 
@@ -209,6 +210,11 @@ class PerfilTabState extends State<PerfilTab> {
       SyncManager.instance.reset();
       await ImageService().clearAllImages();
       await DatabaseHelper.instance.clearAll();
+      // La sesion es del ENTORNO y sirve para EDAN y RIDA: al cerrarla se
+      // limpia tambien la BD del RIDA de ESE entorno (nunca la del otro).
+      try {
+        await rida_db.RidaDatabaseHelper.instance.limpiarTodo();
+      } catch (_) {}
       await auth.logout();
       if (mounted) {
         nav.pushReplacement(

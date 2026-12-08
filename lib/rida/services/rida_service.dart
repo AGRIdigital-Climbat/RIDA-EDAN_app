@@ -94,29 +94,9 @@ class RidaService {
     );
 
     // Necesidades viven en otro módulo.
-    List<ItemCatalogo> categorias = const [];
-    List<ItemCatalogo> articulos = const [];
-    try {
-      categorias = ordenarAlfabetico(
-        (await _api.getItems(
-          ApiConfig.catCategoriasEndpoint,
-        )).map(ItemCatalogo.desdeJson).toList(),
-        (i) => i.nombre,
-      );
-      articulos = ordenarAlfabetico(
-        (await _api.getItems(
-          ApiConfig.catArticulosEndpoint,
-        )).map(ItemCatalogo.desdeJson).toList(),
-        (i) => i.nombre,
-      );
-      if (categorias.isEmpty) provisionales.add('categoriasAyuda');
-      if (articulos.isEmpty) provisionales.add('articulosAyuda');
-    } on RidaApiException {
-      provisionales.add('categoriasAyuda');
-      provisionales.add('articulosAyuda');
-    }
-    await _db.guardarCatalogo('categoriasAyuda', categorias);
-    await _db.guardarCatalogo('articulosAyuda', articulos);
+    final (categorias, articulos) = await descargarCatalogosNecesidades();
+    if (categorias.isEmpty) provisionales.add('categoriasAyuda');
+    if (articulos.isEmpty) provisionales.add('articulosAyuda');
 
     return Catalogos(
       parentescos: parentescos,
@@ -128,6 +108,46 @@ class RidaService {
       articulosAyuda: articulos,
       provisionales: provisionales,
     );
+  }
+
+  /// Baja y cachea los catálogos del módulo Necesidades con los parámetros que
+  /// el servidor define (openapi v2: `cat-categorias?solo_activos=true` y
+  /// `cat-articulos?activo=true`). Nunca lanza: sin red o módulo caído
+  /// devuelve lo que pudo bajar (listas vacías) y persista solo lo obtenido.
+  /// Lo usa la descarga de entrada y la auto-recuperación de la hoja.
+  Future<(List<ItemCatalogo>, List<ItemCatalogo>)>
+  descargarCatalogosNecesidades() async {
+    List<ItemCatalogo> categorias = const [];
+    List<ItemCatalogo> articulos = const [];
+    try {
+      categorias = ordenarAlfabetico(
+        (await _api.getItems(
+          ApiConfig.catCategoriasEndpoint,
+          params: const {'solo_activos': true},
+        )).map(ItemCatalogo.desdeJson).toList(),
+        (i) => i.nombre,
+      );
+    } on RidaApiException {
+      // Sin respuesta: queda vacío; el llamador decide el aviso.
+    }
+    try {
+      articulos = ordenarAlfabetico(
+        (await _api.getItems(
+          ApiConfig.catArticulosEndpoint,
+          params: const {'activo': true},
+        )).map(ItemCatalogo.desdeJson).toList(),
+        (i) => i.nombre,
+      );
+    } on RidaApiException {
+      // Ídem.
+    }
+    if (categorias.isNotEmpty) {
+      await _db.guardarCatalogo('categoriasAyuda', categorias);
+    }
+    if (articulos.isNotEmpty) {
+      await _db.guardarCatalogo('articulosAyuda', articulos);
+    }
+    return (categorias, articulos);
   }
 
   /// Catálogos desde la caché local.
@@ -340,22 +360,37 @@ class RidaService {
   // --- Necesidades -----------------------------------------------------------
 
   /// Necesidades registradas para una familia.
+  ///
+  /// GET → SQLite → vista local (la misma regla que familias e integrantes):
+  /// el servidor responde por `id_familia` y **no siempre trae identidad
+  /// offline** (las filas del motor E1 vienen con `id_necesidad_off: null` y
+  /// nunca traen `id_familia_off`), pero el `uuid_necesidad` SIEMPRE viene y
+  /// es la clave de idempotencia que el propio backend usa en
+  /// `POST /rida/necesidades/sync`. Por eso al cachear se normaliza:
+  /// PK = off ?? **uuid** ?? 'srv-<id>' y `id_familia_off` = la familia local
+  /// abierta. Así lo recuperado en un celular nuevo se ve idéntico a lo
+  /// creado en el dispositivo, y el re-GET hace REPLACE sin duplicar.
   Future<List<Necesidad>> necesidadesDeFamilia(
     int idFamilia, {
     bool forzarRed = false,
+    String? idFamiliaOff,
   }) async {
     if (forzarRed && _conn.enLinea) {
       try {
         final items = await _api.getItems(
-          ApiConfig.necesidadPorIdEndpoint,
-          params: {'id_familia': idFamilia},
+          ApiConfig.necesidadesDeFamiliaEndpoint(idFamilia),
         );
         _conn.reportarExito();
         for (final j in items) {
           final n = Necesidad.desdeJson(j);
-          if (n.idNecesidadOff != null && n.idFamiliaOff != null) {
-            await _db.persistirNecesidadRemota(n);
-          }
+          final off =
+              n.idNecesidadOff ?? n.uuidNecesidad ?? 'srv-${n.idNecesidad}';
+          final enlace = n.idFamiliaOff ?? idFamiliaOff;
+          // Sin enlace a una familia local no hay dónde listarla.
+          if (off.isEmpty || enlace == null) continue;
+          await _db.persistirNecesidadRemota(
+            n.copyWith(idNecesidadOff: off, idFamiliaOff: enlace),
+          );
         }
       } on RidaApiException catch (e) {
         if (e.esSinConexion) _conn.reportarErrorDeRed();

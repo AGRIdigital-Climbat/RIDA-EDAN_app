@@ -7,6 +7,7 @@ import '../services/api_service.dart';
 import '../services/database_helper.dart';
 import '../services/rida_service.dart';
 import '../utils/rida_texto.dart';
+import 'rida_provider.dart';
 
 /// Estado global de sesión RIDA (integrado en AppREA, usa sesión compartida).
 enum EstadoSesion {
@@ -160,6 +161,12 @@ class RidaAuthProvider extends ChangeNotifier {
         _estado = EstadoSesion.autenticado;
       }
     } finally {
+      // La descarga de entrada (o su fallback offline) ya dejó los EDAN
+      // aprobados en SQLite: reflejarlos en la lista en memoria para que las
+      // tarjetas de Inicio/RIDA aparezcan SIN tener que pulsar «Actualizar».
+      try {
+        await RidaProvider.instance.cargarDesdeLocal();
+      } catch (_) {}
       _ocupado = false;
       _progreso = null;
       notifyListeners();
@@ -178,6 +185,32 @@ class RidaAuthProvider extends ChangeNotifier {
   }
 
   Future<void> reintentarDescarga() => _descargar();
+
+  /// Auto-recuperación de los catálogos de NECESIDADES (categorías/artículos):
+  /// los vuelve a bajar y cachea sin pedir red en todo lo demás. Lo llama la
+  /// hoja de necesidades si al abrir están vacíos (p. ej. instalaciones que
+  /// entraron con la ruta antigua 404 y guardaron el catálogo vacío).
+  /// Silencioso: sin red, no cambia nada. Devuelve `true` si trajeron datos.
+  Future<bool> refrescarCatalogosNecesidades() async {
+    final (categorias, articulos) =
+        await RidaService.instance.descargarCatalogosNecesidades();
+    if (categorias.isEmpty && articulos.isEmpty) return false;
+    _catalogos = Catalogos(
+      parentescos: _catalogos.parentescos,
+      discapacidades: _catalogos.discapacidades,
+      albergues: _catalogos.albergues,
+      estadosFormulario: _catalogos.estadosFormulario,
+      estadosEvento: _catalogos.estadosEvento,
+      categoriasAyuda:
+          categorias.isNotEmpty ? categorias : _catalogos.categoriasAyuda,
+      articulosAyuda:
+          articulos.isNotEmpty ? articulos : _catalogos.articulosAyuda,
+      provisionales: _catalogos.provisionales
+          .difference({'categoriasAyuda', 'articulosAyuda'}),
+    );
+    notifyListeners();
+    return true;
+  }
 
   /// Cierra sesión RIDA local y la sesión compartida de AppREA.
   Future<void> logout() async {

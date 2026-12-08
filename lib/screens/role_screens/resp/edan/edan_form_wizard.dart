@@ -4,7 +4,6 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import '../../../../config/theme.dart';
 import '../../../../models/edan.dart';
@@ -12,6 +11,7 @@ import '../../../../providers/reporte_provider.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/connectivity_service.dart';
 import '../../../../services/database_helper.dart';
+import '../../../../services/local_paths.dart';
 import '../../../../services/api/edan_api_v2.dart';
 import '../../../../services/permission_service.dart';
 import '../../../../services/sync/edan_sync_engine_v2.dart';
@@ -1226,8 +1226,7 @@ class _EdanFormWizardState extends State<EdanFormWizard> {
       } else {
         Directory? dirFotos;
         try {
-          final appDir = await getApplicationDocumentsDirectory();
-          dirFotos = Directory('${appDir.path}/edan_fotos');
+          dirFotos = await LocalPaths.carpetaEdanFotos();
         } catch (_) {
           dirFotos = null;
         }

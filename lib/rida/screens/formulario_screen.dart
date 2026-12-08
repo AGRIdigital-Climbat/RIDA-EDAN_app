@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/asistente_ia.dart';
 import '../config/theme.dart';
 import '../models/familia.dart';
 import '../models/rida_evento.dart';
@@ -41,6 +42,10 @@ class _FormularioScreenState extends State<FormularioScreen> {
 
     return Scaffold(
       backgroundColor: PaletteScope.of(context).background,
+      floatingActionButton: AsistenteIaFab(
+        fabColor: PaletteScope.of(context).primary,
+        heroTag: 'asistente_ia_rida_formulario',
+      ),
       appBar: AppBar(
         title: Text(
           widget.localidad.localidad.isEmpty
@@ -118,7 +123,11 @@ class _FormularioScreenState extends State<FormularioScreen> {
                   FamiliaScreen(idFamiliaOff: familia.idFamiliaOff!),
             ),
           ),
-          onEliminar: () => _eliminar(context, familia),
+          // Solo queda eliminable cuando no queda nadie más que el/la jefe/a
+          // (o la familia está recién creada): la papelera ni se muestra.
+          onEliminar: familia.puedeEliminar
+              ? () => _eliminar(context, familia)
+              : null,
         );
       },
     );
@@ -180,10 +189,21 @@ class _FormularioScreenState extends State<FormularioScreen> {
     );
     if (!ok || !context.mounted) return;
 
-    await context.read<EmpadronamientoProvider>().eliminarFamilia(
-      familia.idFamiliaOff!,
-    );
+    final eliminada = await context
+        .read<EmpadronamientoProvider>()
+        .eliminarFamilia(familia.idFamiliaOff!);
     if (!context.mounted) return;
+    if (!eliminada) {
+      mostrarAviso(
+        context,
+        'No se puede eliminar: la familia tiene integrantes. '
+        'Primero borra a todos menos al/la jefe/a.',
+        esError: true,
+      );
+      // La lista pudo haber cambiado: releer para ocultar la papelera.
+      await _recargar(context);
+      return;
+    }
     mostrarAviso(context, 'Familia eliminada.');
   }
 }

@@ -95,14 +95,14 @@ class Integrante {
     numeroDocumento: _str(j['numero_documento']),
     tipoDocumento: _str(j['tipo_documento']) ?? 'CARNET',
     telefono: _str(j['telefono']),
-    idParentesco: _int(j['id_parentesco']),
+    idParentesco: _idCat(j['id_parentesco']),
     parentescoNombre: _str(j['parentesco_nombre']) ?? '',
     esJefe: j['es_jefe'] == true,
     gestanteSemanas: _int(j['gestante_semanas']),
     lactanteMeses: _int(j['lactante_meses']),
-    idDiscapacidad: _int(j['id_discapacidad']),
+    idDiscapacidad: _idCat(j['id_discapacidad']),
     discapacidadNombre: _str(j['discapacidad_nombre']) ?? '',
-    idEnfermedad: _int(j['id_enfermedad']),
+    idEnfermedad: _idCat(j['id_enfermedad']),
     enfermedadNombre: _str(j['enfermedad_nombre']) ?? '',
     fechaCreacion: _str(j['fecha_creacion']),
     fechaModificacion: _str(j['fecha_modificacion']),
@@ -250,6 +250,15 @@ int? _int(dynamic v) {
   if (v is double) return v.toInt();
   if (v == null) return null;
   return int.tryParse(v.toString());
+}
+
+/// Clave foránea de catálogo: los ids reales arrancan en 1 y el backend
+/// devuelve 0 como centinela (p. ej. `cat-tipo-albergue` en pruebas). Un 0
+/// guardado reventaba los `DropdownButton` ("exactly one item with value: 0")
+/// y ensuciaba el payload del sync; se normaliza a null (= sin especificar).
+int? _idCat(dynamic v) {
+  final n = _int(v);
+  return (n == null || n == 0) ? null : n;
 }
 
 String? _str(dynamic v) {

@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../models/edan.dart';
 import '../api_service.dart';
 import '../database_helper.dart';
+import '../local_paths.dart';
 import 'edan_localidades_envio_v2_service.dart';
 
 /// Servicio de sincronización unificado para localidades EDAN (rol 7 RESP).
@@ -37,9 +37,8 @@ class EdanSyncRespoService {
 
   Future<void> _descargarFotosPendientes() async {
     try {
-      final appDir = await getApplicationDocumentsDirectory();
-      final fotosDir = Directory('${appDir.path}/edan_fotos');
-      await fotosDir.create(recursive: true);
+      // Carpeta por entorno: `edan_fotos/pruebas` o `edan_fotos/principal`.
+      final fotosDir = await LocalPaths.carpetaEdanFotos();
 
       final pendientes = await DatabaseHelper.instance
           .leerFotosPendientesDownloadV2();

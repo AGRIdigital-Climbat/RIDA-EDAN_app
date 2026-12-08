@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import '../config/api_config.dart';
 import '../config/theme.dart';
 import '../providers/asistente_ia_provider.dart';
-import '../services/permission_service.dart';
 import 'asistente_ia/asistente_ia_bottom_sheet.dart';
 
 /// FAB pequeño de acceso al asistente IA. Pensado para apilarse sobre el FAB
@@ -9,7 +9,18 @@ import 'asistente_ia/asistente_ia_bottom_sheet.dart';
 /// desde cualquier pantalla sin depender del AppBar.
 class AsistenteIaFab extends StatelessWidget {
   final Color? fabColor;
-  const AsistenteIaFab({super.key, this.fabColor});
+
+  /// `heroTag` configurable: si el mismo FAB vive en el shell Y en pantallas
+  /// pusheadas, dos instancias comparten tag durante la transición y el
+  /// HeroController lanza "multiple heroes share the same tag". Cada pantalla
+  /// de RIDA usa uno único; el default mantiene el comportamiento en EDAN.
+  final String heroTag;
+
+  const AsistenteIaFab({
+    super.key,
+    this.fabColor,
+    this.heroTag = 'asistente_ia_fab',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -17,7 +28,7 @@ class AsistenteIaFab extends StatelessWidget {
       // heroTag único: en resp_screen convive con el FAB «Nuevo reporte»
       // (sin él, ambos heredan el tag default y el HeroController revienta
       // al empujar cualquier ruta).
-      heroTag: 'asistente_ia_fab',
+      heroTag: heroTag,
       tooltip: 'Asistente con IA',
       backgroundColor: fabColor ?? PaletteScope.of(context).primary,
       foregroundColor: Colors.white,
@@ -27,11 +38,10 @@ class AsistenteIaFab extends StatelessWidget {
   }
 
   Future<void> _abrirAsistente(BuildContext context) async {
-    final tienePermiso = await PermissionService.requestMicrophonePermission();
-    if (!tienePermiso && context.mounted) {
-      PermissionService.showPermissionDeniedDialog(context, 'micrófono');
-      return;
-    }
+    // Sin pedir micro al abrir: ahora el chat arranca en MODO TEXTO por
+    // defecto, y `AsistenteVozService.initStt()` solicita el micro solo
+    // cuando el usuario activa el modo voz. Antes, negar el micro cerraba
+    // también el chat escrito.
     if (!context.mounted) return;
 
     final provider = AsistenteIAProvider();
@@ -54,7 +64,10 @@ class AsistenteIaFormFab extends StatelessWidget {
   final String pageKey;
   final Color? fabColor;
 
-  static const int _grupoId = 2;
+  /// Único lugar de la app que menciona el grupo: el asistente del wizard.
+  /// Apunta al grupo 1 (aún vacío en el servidor; se llena después). Si el
+  /// chat responde 400/404 por el grupo, el servicio reintenta sin grupo.
+  static const int _grupoId = ApiConfig.grupoIdAsistenteWizard;
 
   const AsistenteIaFormFab({
     super.key,
@@ -76,11 +89,8 @@ class AsistenteIaFormFab extends StatelessWidget {
   }
 
   Future<void> _abrirAsistente(BuildContext context) async {
-    final tienePermiso = await PermissionService.requestMicrophonePermission();
-    if (!tienePermiso && context.mounted) {
-      PermissionService.showPermissionDeniedDialog(context, 'micrófono');
-      return;
-    }
+    // Igual que el FAB global: sin micro por adelantado (modo texto es el
+    // default; el permiso se pide solo al activar la voz).
     if (!context.mounted) return;
 
     final provider = AsistenteIAProvider(

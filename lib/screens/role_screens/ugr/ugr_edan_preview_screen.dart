@@ -2024,10 +2024,8 @@ class _UgrEdanPreviewScreenState extends State<UgrEdanPreviewScreen> {
     try {
       final idDoc = doc['id_documento'] ?? doc['idDocumento'];
       if (idDoc == null) return;
-      final dir = await getApplicationDocumentsDirectory();
-      final cacheDir = Directory('${dir.path}/documentos_edan');
-      await cacheDir.create(recursive: true);
-      final file = File('${cacheDir.path}/$idDoc.pdf');
+      final cacheDir = await LocalPaths.carpetaDocumentosEdan();
+      final file = File('${cacheDir.path}${Platform.pathSeparator}$idDoc.pdf');
 
       if (!await file.exists()) {
         final bytes = await ApiService.instance.descargarDocRepositorio(idDoc);

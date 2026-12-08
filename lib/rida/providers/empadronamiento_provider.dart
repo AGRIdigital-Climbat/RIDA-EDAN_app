@@ -12,11 +12,14 @@ import '../services/database_helper.dart';
 import '../services/rida_service.dart';
 import '../utils/offline_id.dart';
 import '../utils/rida_texto.dart';
+import 'connectivity_provider.dart';
 
 /// Provider del empadronamiento: formulario → familias → integrantes/necesidades.
 ///
-/// **Ninguna acción toca la red.** Todo se guarda en SQLite y se encola para el
-/// siguiente sync manual; solo la lectura inicial del formulario pide red.
+/// **Ninguna escritura toca la red.** Todo se guarda en SQLite y se encola para
+/// el siguiente sync manual; solo piden red las lecturas: la inicial del
+/// formulario (si no hay caché), el refresco de fondo al abrir una localidad y
+/// el pull-to-refresh explícito.
 class EmpadronamientoProvider extends ChangeNotifier {
   EmpadronamientoProvider._();
 
@@ -90,6 +93,29 @@ class EmpadronamientoProvider extends ChangeNotifier {
     } finally {
       _cargando = false;
       notifyListeners();
+      // Apertura instantánea con caché lograda: si HAY red, consultar además
+      // el servidor en segundo plano para ver si hay familias nuevas, sin
+      // obligar al usuario a deslizar para refrescar. (Pull-to-refresh con
+      // forzarRed=true ya hace la misma consulta de forma bloqueante.)
+      if (!forzarRed && RidaConnectivityProvider.instance.enLinea) {
+        unawaited(_refrescarFormularioRemoto(localidad.idFormulario));
+      }
+    }
+  }
+
+  /// Consulta el formulario al servidor en segundo plano y refleja en pantalla
+  /// las familias que existan allí (el servicio persiste lo remoto en SQLite).
+  /// Silencioso: sin red o con fallo, se queda lo cacheado ya mostrado.
+  Future<void> _refrescarFormularioRemoto(int idFormulario) async {
+    try {
+      await _service.obtenerFormulario(idFormulario, forzarRed: true);
+      // Si el usuario salió de esta localidad, no pisar otra pantalla.
+      if (_idFormulario != idFormulario) return;
+      _formulario = await _db.leerFormulario(idFormulario);
+      _familias = await _db.leerFamilias(idFormulario);
+      notifyListeners();
+    } on RidaApiException {
+      // Offline/sin respuesta: se conserva lo local.
     }
   }
 
@@ -105,6 +131,11 @@ class EmpadronamientoProvider extends ChangeNotifier {
   }
 
   /// Abre el detalle de una familia y carga sus necesidades.
+  ///
+  /// La lectura local de necesidades es SIEMPRE (no depende de que la familia
+  /// ya tenga `id_familia` del servidor): una familia recién creada offline
+  /// con necesidades encoladas debe volver a mostrarlas al reentrar. El
+  /// refresco remoto solo aplica cuando la familia ya existe en el servidor.
   Future<void> abrirFamilia(String idFamiliaOff) async {
     _idFamiliaAbierta = idFamiliaOff;
     _familiaAbierta = null;
@@ -113,8 +144,8 @@ class EmpadronamientoProvider extends ChangeNotifier {
     notifyListeners();
 
     _familiaAbierta = await _db.leerFamilia(idFamiliaOff);
+    _necesidades = await _db.leerNecesidades(idFamiliaOff);
     if (_familiaAbierta != null && _familiaAbierta!.idFamilia != null) {
-      _necesidades = await _db.leerNecesidades(idFamiliaOff);
       // Intenta refrescar del servidor si hay red, sin bloquear la pantalla.
       unawaited(_refrescarNecesidadesRemotas(_familiaAbierta!.idFamilia!));
     }
@@ -122,14 +153,22 @@ class EmpadronamientoProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Refresco remoto de la lista de la familia abierta. Pasa el
+  /// `id_familia_off` local para que el servicio normalice el enlace (el
+  /// servidor no lo devuelve) y relee por esa clave: recuperadas y locales
+  /// quedan en la misma lista visible.
   Future<void> _refrescarNecesidadesRemotas(int idFamiliaServidor) async {
+    final idFamiliaOff = _idFamiliaAbierta;
+    if (idFamiliaOff == null) return;
     try {
       final remotas = await _service.necesidadesDeFamilia(
         idFamiliaServidor,
         forzarRed: true,
+        idFamiliaOff: idFamiliaOff,
       );
-      if (remotas.isEmpty || _idFamiliaAbierta == null) return;
-      _necesidades = await _db.leerNecesidades(_idFamiliaAbierta!);
+      if (remotas.isEmpty) return;
+      if (_idFamiliaAbierta != idFamiliaOff) return;
+      _necesidades = await _db.leerNecesidades(idFamiliaOff);
       notifyListeners();
     } on RidaApiException {
       // Offline: se conserva lo local.
@@ -215,10 +254,23 @@ class EmpadronamientoProvider extends ChangeNotifier {
   }
 
   /// Elimina una familia y todo su contenido. Requiere confirmación en la UI.
-  Future<void> eliminarFamilia(String idFamiliaOff) async {
+  ///
+  /// Regla dura: solo se elimina si no queda ningún integrante además del
+  /// jefe/a (recién creada o con todos menos el jefe). Devuelve `false` si se
+  /// rechaza (la UI puede haber cambiado entre el render y el toque).
+  Future<bool> eliminarFamilia(String idFamiliaOff) async {
+    final actual = await _db.leerFamilia(idFamiliaOff);
+    if (actual != null && !actual.puedeEliminar) {
+      _error =
+          'La familia no puede eliminarse mientras tenga integrantes: '
+          'primero borra a todos menos al/la jefe/a.';
+      notifyListeners();
+      return false;
+    }
     await _db.marcarEliminacionFamilia(idFamiliaOff);
     await _trasGuardar();
     if (_idFamiliaAbierta == idFamiliaOff) cerrarFamilia();
+    return true;
   }
 
   // --- escritura local: integrantes ---
@@ -364,11 +416,18 @@ class EmpadronamientoProvider extends ChangeNotifier {
   // --- escritura local: necesidades ---
 
   /// Agrega una necesidad a una familia.
-  Future<void> agregarNecesidad({
+  ///
+  /// [idArticulo] es opcional: el modal web registra la necesidad por
+  /// **categoría** (la cantidad la calcula el motor E1 con el kit municipal);
+  /// el carrito clásico del app sigue pasando su artículo. Regla de negocio:
+  /// **una necesidad por categoría por familia** — si ya existe, devuelve
+  /// `false` sin tocar nada (la UI también la bloquea; esto es la segunda
+  /// validación, como hace `agregar()` en la web).
+  Future<bool> agregarNecesidad({
     required String idFamiliaOff,
-    required int idArticulo,
+    int? idArticulo,
     required int idCategoriaAyuda,
-    required String cantidad,
+    String cantidad = '0',
     int prioridad = 3,
     String articuloNombre = '',
     String articuloCodigo = '',
@@ -376,13 +435,24 @@ class EmpadronamientoProvider extends ChangeNotifier {
     String? unidadMedida,
   }) async {
     final familia = await _db.leerFamilia(idFamiliaOff);
-    if (familia == null) return;
+    if (familia == null) return false;
+
+    // Doble validación anti-duplicado (la lista pudo cambiar desde el render).
+    final actuales = await _db.leerNecesidades(idFamiliaOff);
+    if (actuales.any((n) => n.idCategoriaAyuda == idCategoriaAyuda)) {
+      _error = 'Esa categoría ya está registrada para esta familia.';
+      notifyListeners();
+      return false;
+    }
+
     _guardando = true;
     notifyListeners();
 
     try {
       final necesidad = Necesidad(
         idNecesidadOff: OfflineId.generar(),
+        // El uuid se genera UNA sola vez aquí: si el sync reintenta, viaja el
+        // mismo y el servidor lo toma como upsert idempotente (no duplica).
         uuidNecesidad: OfflineId.generar(),
         idFamilia: familia.idFamilia,
         idFormulario: _idFormulario,
@@ -405,6 +475,50 @@ class EmpadronamientoProvider extends ChangeNotifier {
         idFormulario: _idFormulario,
       );
       await _trasGuardar();
+      return true;
+    } finally {
+      _guardando = false;
+      notifyListeners();
+    }
+  }
+
+  /// Cambia la categoría de una necesidad existente. La identidad
+  /// (`uuid_necesidad`, `id_necesidad_off`) es inmutable: solo viaja el campo
+  /// editable, igual que el PUT de la web. Respeta la regla de una necesidad
+  /// por categoría (excluyendo la fila que se edita).
+  Future<bool> editarNecesidadCategoria(
+    Necesidad necesidad, {
+    required int idCategoriaAyuda,
+    required String categoriaNombre,
+  }) async {
+    final idFamiliaOff = necesidad.idFamiliaOff;
+    if (idFamiliaOff == null) return false;
+
+    final actuales = await _db.leerNecesidades(idFamiliaOff);
+    if (actuales.any(
+      (n) =>
+          n.idCategoriaAyuda == idCategoriaAyuda &&
+          n.idNecesidadOff != necesidad.idNecesidadOff,
+    )) {
+      _error = 'Esa categoría ya está registrada para esta familia.';
+      notifyListeners();
+      return false;
+    }
+
+    _guardando = true;
+    notifyListeners();
+    try {
+      await _db.guardarNecesidad(
+        necesidad.copyWith(
+          idCategoriaAyuda: idCategoriaAyuda,
+          categoriaNombre: categoriaNombre,
+        ),
+        idFamiliaOff: idFamiliaOff,
+        op: necesidad.sincronizada ? SyncOp.actualizar : SyncOp.crear,
+        idFormulario: _idFormulario,
+      );
+      await _trasGuardar();
+      return true;
     } finally {
       _guardando = false;
       notifyListeners();

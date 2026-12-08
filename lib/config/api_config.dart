@@ -33,6 +33,14 @@ class ApiConfig {
   //   esPruebas=false -> sinagersat.defensacivil.gob.bo/api/v2/motor-ia
   static String get motorIaBaseUrl => '$baseUrl/motor-ia';
   static String get puenteBaseUrl => baseUrl;
+
+  /// Grupo documental del asistente del wizard EDAN: se envía como
+  /// `grupo_id` en `POST /motor-ia/chat` para acotar el RAG a ese grupo,
+  /// en AMBOS entornos (cada servidor tiene su propio grupo 1, las rutas
+  /// gemelas solo cambian de host). Mientras el grupo esté vacío el
+  /// servidor responde 400 y el servicio reintenta sin `grupo_id`
+  /// (chat global), para que el asistente funcione desde ya.
+  static const int grupoIdAsistenteWizard = 1;
   // Clave inyectada en build:
   //   flutter build apk --dart-define=RAG_API_KEY=...
   static const String ragApiKey = String.fromEnvironment('RAG_API_KEY');

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import '../../config/theme.dart';
 import '../../providers/connectivity_provider.dart';
@@ -12,12 +11,14 @@ import '../../services/edan/edan_store_v2.dart';
 import '../../services/sync/edan_sync_engine_v2.dart';
 import '../../services/auth_service.dart';
 import '../../services/connectivity_service.dart';
+import '../../services/local_paths.dart';
 import '../../services/sync_debug_config.dart';
 import '../../screens/app_debug_screen.dart';
 import '../../models/edan.dart';
 import '../../widgets/asistente_ia.dart';
 import '../../widgets/perfil_tab.dart';
 import '../../widgets/ugr_progress_franja.dart';
+import '../../widgets/volver_al_menu.dart';
 import 'ugr/ugr_edan_tab.dart';
 import 'ugr/ugr_guia_tab.dart';
 import 'ugr/ugr_localidades_tab.dart';
@@ -206,6 +207,7 @@ class _UgrScreenState extends State<UgrScreen> with WidgetsBindingObserver {
     return Scaffold(
           backgroundColor: palette.background,
           appBar: AppBar(
+            leading: menuLeadingEnEscritorio(),
             title: Text(_getTabTitle()),
             centerTitle: false,
             actions: [
@@ -469,9 +471,7 @@ class _UgrScreenState extends State<UgrScreen> with WidgetsBindingObserver {
       // solo con metadatos). Única carpeta: `report_photos/` (igual que RESP).
       Directory? dirFotos;
       try {
-        final appDir = await getApplicationDocumentsDirectory();
-        dirFotos = Directory('${appDir.path}/report_photos');
-        await dirFotos.create(recursive: true);
+        dirFotos = await LocalPaths.carpetaFotos();
       } catch (_) {
         dirFotos = null;
       }

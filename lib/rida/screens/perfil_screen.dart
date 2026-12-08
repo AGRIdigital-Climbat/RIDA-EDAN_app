@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../config/theme.dart';
 import '../../services/app_logger_ui.dart';
-import '../../widgets/boton_volver.dart';
 import '../../widgets/perfil_tab.dart';
+import '../../widgets/volver_al_menu.dart';
 import '../providers/auth_provider.dart';
 import '../providers/sync_provider.dart';
 import '../widgets/base.dart';
@@ -18,10 +18,12 @@ class PerfilScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: PaletteScope.of(context).background,
       appBar: AppBar(
+        // En escritorio no hay botón físico de "atrás": se muestra el botón de
+        // volver (a EDAN si RIDA se abrió desde él; si no, al menú). En móvil
+        // la barra queda limpia: el gesto/tecla de atrás ya hace lo mismo.
+        leading: menuLeadingEnEscritorio(),
+        automaticallyImplyLeading: false,
         title: const Text('Perfil'),
-        // En escritorio no hay botón físico de "atrás": cuando RIDA se abrió
-        // desde EDAN mostramos la flecha para poder regresar.
-        automaticallyImplyLeading: BotonVolver.esEscritorio,
       ),
       body: SafeArea(
         child: Column(

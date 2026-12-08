@@ -2,16 +2,18 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_roles.dart';
+import '../config/api_config.dart';
 import '../services/app_logger.dart';
 import '../services/auth_service.dart';
 import '../services/database_helper.dart';
 import '../services/api/edan_api_v2.dart';
 import '../services/edan_sync_service.dart';
 import '../services/edan/edan_store_v2.dart';
+import '../services/local_paths.dart';
 import '../services/sync/edan_sync_engine_v2.dart';
+import '../rida/services/database_helper.dart' as rida_db;
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService.instance;
@@ -151,7 +153,7 @@ class AuthProvider extends ChangeNotifier {
   ///   `report_photos/`) — en CADA login, como hacía v1.2.0 con
   ///   `recargarLocalidades()`. El pull es incremental (watermark), así que
   ///   una reaparición es barata (~200 ms y solo filas cambiadas). La marca
-  ///   `first_sync_done_<userId>` ya NO decide si se baja (ese fue el modo de
+  ///   `first_sync_done_<entorno>_<userId>` ya NO decide si se baja (ese fue el modo de
   ///   fallo: si una build vieja la marcó con datos no aplicados, el usuario
   ///   no volvía a bajar NUNCA); queda solo como indicador informativo.
   /// - Rol 6 (UGR): baja el histórico de EDANs del municipio vía
@@ -202,10 +204,9 @@ class AuthProvider extends ChangeNotifier {
     try {
       Directory? dirFotos;
       try {
-        final appDir = await getApplicationDocumentsDirectory();
-        // Única carpeta de fotos (capturas y descargas): `report_photos/`.
-        dirFotos = Directory('${appDir.path}/report_photos');
-        await dirFotos.create(recursive: true);
+        // Carpeta de fotos del entorno ACTIVO: `report_photos/pruebas` o
+        // `report_photos/principal`.
+        dirFotos = await LocalPaths.carpetaFotos();
       } catch (_) {
         dirFotos = null;
       }
@@ -229,12 +230,17 @@ class AuthProvider extends ChangeNotifier {
     return ok;
   }
 
-  /// Marca (por usuario + dispositivo) que la sincronización inicial ya corrió.
-  /// Solo indicador informativo: decidir si se descarga NO depende de esta
-  /// marca (el rol 7 baja en cada login; ver [_dispararCargaEdansMunicipio]).
+  /// Marca (por usuario + dispositivo + entorno) que la sincronización
+  /// inicial ya corrió. Solo indicador informativo: decidir si se descarga
+  /// NO depende de esta marca (el rol 7 baja en cada login; ver
+  /// [_dispararCargaEdansMunicipio]).
   Future<void> _marcarSyncInicialHecha(int userId) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('$_kFirstSyncPrefix$userId', true);
+    await prefs.setBool(
+      '$_kFirstSyncPrefix${ApiConfig.esPruebas ? 'pruebas' : 'principal'}'
+      '_$userId',
+      true,
+    );
   }
 
   Future<bool> configurarEntorno({
@@ -274,11 +280,14 @@ class AuthProvider extends ChangeNotifier {
   /// - Limpia la caché: cierra la BD del entorno anterior, borra la sesión en
   ///   memoria y las credenciales guardadas del entorno destino (el siguiente
   ///   paso siempre es el login).
-  /// - Verifica que la BD local quedó apuntando al ARCHIVO del entorno
-  ///   elegido (pruebas: `rea_database.db`, oficial:
-  ///   `rea_database_principal.db`) y registra el resultado en el log global.
+  /// - Cierra también la BD del RIDA para que la próxima apertura use el
+  ///   archivo del entorno elegido (`rida.db` / `rida_principal.db`).
+  /// - Verifica que las BDs locales quedaron apuntando al ARCHIVO del entorno
+  ///   elegido (pruebas: `rea_database.db` + `rida.db`, oficial:
+  ///   `rea_database_principal.db` + `rida_principal.db`) y registra el
+  ///   resultado en el log global.
   ///
-  /// Devuelve `true` si la verificación de la BD fue correcta.
+  /// Devuelve `true` si la verificación de ambas bases fue correcta.
   Future<bool> cambiarEntornoActivo({required bool pruebas}) async {
     final cambio = _authService.entornoActivoEsPruebas != pruebas;
     if (!cambio) return true;
@@ -295,26 +304,48 @@ class AuthProvider extends ChangeNotifier {
       );
       return false;
     }
+    // La BD del RIDA se reabre sola con el archivo del entorno nuevo al
+    // entrar al módulo; aquí solo se cierra el handle del entorno viejo.
+    try {
+      await rida_db.RidaDatabaseHelper.instance.resetForEnvChange();
+    } catch (e) {
+      AppLogger.instance.sync(
+        titulo: 'Cambio de entorno: cierre BD RIDA falló',
+        detalle: e.toString(),
+        nivel: AppLogLevel.warn,
+      );
+    }
     notifyListeners();
 
-    // Verificación de la BD: abrir la base del entorno activo y comprobar
-    // que el archivo es el correspondiente.
+    // Verificación de las BDs: abrir las bases del entorno activo y comprobar
+    // que los archivos son los correspondientes.
     final esperado = DatabaseHelper.nombreArchivoDbParaEnv(pruebas);
+    final esperadoRida = rida_db.RidaDatabaseHelper.nombreDbParaEnv(pruebas);
     var bdOk = false;
+    var ridaOk = false;
     String detalleBd;
     try {
       final db = await DatabaseHelper.instance.database;
       bdOk = db.path.endsWith(esperado);
-      detalleBd = '${db.path} (esperado .../$esperado)';
+      detalleBd = 'edan=${db.path} (esperado .../$esperado)';
     } catch (e) {
-      detalleBd = 'ERROR al abrir la BD: $e';
+      detalleBd = 'ERROR al abrir la BD EDAN: $e';
+    }
+    try {
+      final dbRida = await rida_db.RidaDatabaseHelper.instance.abrir();
+      ridaOk = dbRida.path.endsWith(esperadoRida);
+      detalleBd += ' · rida=${dbRida.path} (esperado .../$esperadoRida)';
+    } catch (e) {
+      detalleBd += ' · ERROR al abrir la BD RIDA: $e';
     }
     AppLogger.instance.sync(
       titulo: 'Cambio de entorno: ${pruebas ? 'PRUEBAS' : 'OFICIAL'}',
-      detalle: 'bd=$detalleBd · verificación=${bdOk ? 'OK' : 'FALLIDA'}',
-      nivel: bdOk ? AppLogLevel.info : AppLogLevel.warn,
+      detalle:
+          '$detalleBd · verificación=${bdOk && ridaOk ? 'OK' : 'FALLIDA '
+              '(edan=$bdOk, rida=$ridaOk)'}',
+      nivel: (bdOk && ridaOk) ? AppLogLevel.info : AppLogLevel.warn,
     );
-    return bdOk;
+    return bdOk && ridaOk;
   }
 
   Future<void> logout() async {

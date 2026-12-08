@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/asistente_ia.dart';
 import '../config/theme.dart';
 import '../models/integrante.dart';
 import '../providers/auth_provider.dart';
@@ -89,6 +90,10 @@ class _IntegranteFormScreenState extends State<IntegranteFormScreen> {
 
     return Scaffold(
       backgroundColor: PaletteScope.of(context).background,
+      floatingActionButton: AsistenteIaFab(
+        fabColor: PaletteScope.of(context).primary,
+        heroTag: 'asistente_ia_rida_integrante',
+      ),
       appBar: AppBar(
         title: Text(_esEdicion ? 'Editar integrante' : 'Nuevo integrante'),
       ),

@@ -1,11 +1,10 @@
 import 'dart:io';
 
-import 'package:path_provider/path_provider.dart';
-
 import '../../models/edan.dart';
 import '../api/edan_api_v2.dart';
 import '../app_logger.dart';
 import '../auth_service.dart';
+import '../local_paths.dart';
 import '../sync/edan_sync_engine_v2.dart';
 import 'edan_store_v2.dart';
 
@@ -60,10 +59,8 @@ class EdanEnvioV2 {
 
     Directory? dirFotos;
     try {
-      final appDir = await getApplicationDocumentsDirectory();
-      // Única carpeta de fotos (capturas y descargas): `report_photos/`.
-      dirFotos = Directory('${appDir.path}/report_photos');
-      await dirFotos.create(recursive: true);
+      // Carpeta de fotos del entorno activo: `report_photos/pruebas|principal`.
+      dirFotos = await LocalPaths.carpetaFotos();
     } catch (_) {
       dirFotos = null; // sin disco: el motor omite la descarga de fotos
     }

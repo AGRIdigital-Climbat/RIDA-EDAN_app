@@ -34,24 +34,37 @@ class ApiConfig {
       '$empadronamientoEndpoint/sync';
 
   // --- RIDA: catálogos ---
+  // Rutas reales verificadas contra openapi.v2.json (ambos gemelos): viven
+  // bajo `/rida/empadronamiento/` y NO tienen sufijo `/all` (el `all` caía en
+  // 404 y el catálogo llenaba siempre con el listado provisional).
   static String get catParentescoEndpoint =>
-      '$ridaEndpoint/cat-parentesco/all';
+      '$ridaEndpoint/empadronamiento/cat-parentesco';
   static String get catDiscapacidadEndpoint =>
-      '$ridaEndpoint/cat-discapacidad/all';
-  static String get catAlbergueEndpoint => '$ridaEndpoint/cat-albergue/all';
+      '$ridaEndpoint/empadronamiento/cat-tipo-discapacidad';
+  static String get catAlbergueEndpoint =>
+      '$ridaEndpoint/empadronamiento/cat-tipo-albergue';
   static String get catEstadoFormularioEndpoint =>
       '$ridaEndpoint/cat-estado-formulario/all';
 
   // --- Necesidades (módulo separado) ---
-  static String get necesidadesEndpoint => '$baseUrl/necesidades';
+  // Medido con sesión real el 2026-12-08 en AMBOS gemelos (api.climbat.net y
+  // sinagersat.defensacivil.gob.bo): el módulo vive bajo `/rida/necesidades`
+  // (la base anterior `/necesidades` daba 404), el sufijo `/all` NO existe
+  // (422: el servidor lo toma como `/{id_categoria}`), el item individual es
+  // `/necesidades/{id}` y la lista por familia `/familias/{id}/necesidades`.
+  // La base por entorno (switch Pruebas/Oficial del login) se conserva tal
+  // cual: todo se deriva de `baseUrl`.
+  static String get necesidadesEndpoint => '$ridaEndpoint/necesidades';
   static String get catCategoriasEndpoint =>
-      '$necesidadesEndpoint/cat-categorias/all';
+      '$necesidadesEndpoint/cat-categorias';
   static String get catArticulosEndpoint =>
-      '$necesidadesEndpoint/cat-articulos/all';
+      '$necesidadesEndpoint/cat-articulos';
   static String get necesidadPorIdEndpoint =>
-      '$necesidadesEndpoint/necesidad';
+      '$necesidadesEndpoint/necesidades';
   static String get necesidadesSyncEndpoint =>
       '$necesidadesEndpoint/sync';
+  static String necesidadesDeFamiliaEndpoint(int idFamilia) =>
+      '$necesidadesEndpoint/familias/$idFamilia/necesidades';
 
   static const Duration timeout = Duration(seconds: 20);
 }

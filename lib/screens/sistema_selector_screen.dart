@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_roles.dart';
@@ -8,6 +9,7 @@ import '../config/theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/reporte_provider.dart';
 import '../services/database_helper.dart';
+import '../rida/services/database_helper.dart';
 import 'login_screen.dart';
 
 /// Pantalla de entrada para elegir a qué sistema ingresar.
@@ -23,6 +25,31 @@ class SistemaSelectorScreen extends StatefulWidget {
 
 class _SistemaSelectorScreenState extends State<SistemaSelectorScreen> {
   late bool _modoPruebas;
+
+  /// Momento del último "atrás" en el menú: el segundo dentro de 2 s sale de
+  /// la app (el primero solo avisa). Evita salidas accidentales.
+  DateTime? _ultimoIntentoSalida;
+
+  /// El atrás EN EL MENÚ no sale de la app de inmediato: hay que presionarlo
+  /// dos veces seguidas (doble-press).
+  void _atrasEnMenu() {
+    final ahora = DateTime.now();
+    final doble =
+        _ultimoIntentoSalida != null &&
+        ahora.difference(_ultimoIntentoSalida!) < const Duration(seconds: 2);
+    if (doble) {
+      SystemNavigator.pop();
+      return;
+    }
+    _ultimoIntentoSalida = ahora;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Presioná de nuevo para salir de la app'),
+        duration: Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -116,6 +143,7 @@ class _SistemaSelectorScreenState extends State<SistemaSelectorScreen> {
     setState(() => _modoPruebas = ApiConfig.esPruebas);
 
     final nombreBd = DatabaseHelper.nombreArchivoDbParaEnv(pruebas);
+    final nombreBdRida = RidaDatabaseHelper.nombreDbParaEnv(pruebas);
     final entorno = pruebas
         ? 'PRUEBAS y Capacitación (api.climbat.net)'
         : 'OFICIAL (sinagersat.defensacivil.gob.bo)';
@@ -123,9 +151,9 @@ class _SistemaSelectorScreenState extends State<SistemaSelectorScreen> {
       SnackBar(
         content: Text(
           bdOk
-              ? 'Entorno $entorno activo · caché limpiada · BD: $nombreBd'
+              ? 'Entorno $entorno activo · caché limpiada · BD: $nombreBd + $nombreBdRida'
               : 'Entorno $entorno activo, pero NO se pudo verificar la base '
-                  'de datos local ($nombreBd). Revise el registro.',
+                  'de datos local ($nombreBd + $nombreBdRida). Revise el registro.',
         ),
         backgroundColor: bdOk ? const Color(0xFF2E7D32) : AppColors.error,
         duration: const Duration(seconds: 5),
@@ -139,36 +167,46 @@ class _SistemaSelectorScreenState extends State<SistemaSelectorScreen> {
     final auth = context.watch<AuthProvider>();
     final autenticado = auth.isAuthenticated;
     final esUgr = auth.idRol == AppRoles.ugrMunicipio;
-    // Antes del login no se conoce el rol: se muestran ambos sistemas.
-    // Con sesión activa, RIDA solo aparece para UGR Municipio.
-    final mostrarRida = !autenticado || esUgr;
+    // El selector muestra SIEMPRE ambos sistemas (EDAN y RIDA) en los dos
+    // entornos. Antes RIDA se ocultaba cuando había sesión activa de un rol
+    // que no es UGR Municipio (`!autenticado || esUgr`), así que al abrir con
+    // auto-login solo se veía el botón de EDAN. El control de acceso por rol
+    // NO se pierde: `login_screen._irAlSistema` ya redirige a EDAN LOCALIDAD
+    // si un rol sin permiso intenta entrar a RIDA.
+    const mostrarRida = true;
     final tituloEdan = autenticado && !esUgr ? 'EDAN LOCALIDAD' : 'EDAN';
 
-    return PaletteScope(
-      palette: palette,
-      child: Theme(
-        data: AppTheme.buildTheme(palette),
-        child: Scaffold(
-          backgroundColor: palette.background,
-          body: SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Align(
-                    alignment: Alignment.topRight,
-                    child: _SwitchPruebas(
-                      value: _modoPruebas,
-                      onChanged: (v) => _cambiarModoPruebas(v),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _atrasEnMenu();
+      },
+      child: PaletteScope(
+        palette: palette,
+        child: Theme(
+          data: AppTheme.buildTheme(palette),
+          child: Scaffold(
+            backgroundColor: palette.background,
+            body: SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Align(
+                      alignment: Alignment.topRight,
+                      child: _SwitchPruebas(
+                        value: _modoPruebas,
+                        onChanged: (v) => _cambiarModoPruebas(v),
+                      ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -257,7 +295,8 @@ class _SistemaSelectorScreenState extends State<SistemaSelectorScreen> {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   /// El login configura el entorno del sistema y, si ya hay sesión guardada,

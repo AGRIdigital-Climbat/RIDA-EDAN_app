@@ -3,28 +3,27 @@ import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
 import '../models/catalogos.dart';
+import '../models/rida_registro.dart';
 import '../providers/auth_provider.dart';
+import '../providers/connectivity_provider.dart';
 import '../providers/empadronamiento_provider.dart';
-import '../utils/rida_texto.dart';
 import '../widgets/base.dart';
 
-/// Artículo acumulado en el carrito, antes de guardarlo.
-class _ItemCarrito {
-  _ItemCarrito(this.articulo);
-
-  final ItemCatalogo articulo;
-  String cantidad = '1';
-  int prioridad = 3;
-
-  int get cantidadNumerica =>
-      int.tryParse(cantidad) ?? double.tryParse(cantidad)?.round() ?? 0;
-}
-
-/// Alta de necesidades con patrón de carrito.
+/// Modal de necesidades de una familia (espejo del `RidaNecesidadModal` web).
 ///
-/// Elegir varios artículos es la tarea más repetitiva del empadronamiento: se
-/// recorre por **categoría**, se suma el artículo con un toque y se ajusta la
-/// cantidad. Al guardar se crean todas las necesidades de una vez.
+/// Dos modos en la misma hoja:
+/// 1. **Lista**: necesidades registradas de la familia (categoría + editar/
+///    eliminar) con "+ Agregar necesidad" y "Finalizar".
+/// 2. **Formulario**: UN solo campo, la **categoría**. Regla central: una
+///    necesidad por categoría por familia — las usadas salen bloqueadas con
+///    "(ya registrada)" y el provider revalida al guardar.
+///
+/// Offline-first como el resto del RIDA: los guardados escriben en SQLite y
+/// viajan por `POST /rida/necesidades/sync` (idempotente por `uuid_necesidad`,
+/// generado una sola vez), nunca contra el endpoint REST directo.
+///
+/// Al abrir, si el catálogo de categorías está vacío (instalaciones que
+/// entraron con la ruta antigua) se auto-descarga en segundo plano.
 Future<void> mostrarNecesidadesSheet(
   BuildContext context, {
   required String idFamiliaOff,
@@ -50,25 +49,143 @@ class _SheetNecesidades extends StatefulWidget {
 }
 
 class _SheetNecesidadesState extends State<_SheetNecesidades> {
-  final Map<int, _ItemCarrito> _carrito = {};
-  int? _categoria;
+  bool _modoForm = false;
+
+  /// Necesidad en edición (lápiz); `null` = alta nueva.
+  Necesidad? _editando;
+  int? _categoriaSel;
+  String? _errorForm;
+  bool _descargandoCatalogo = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _asegurarCatalogo());
+  }
+
+  /// Auto-recuperación: catálogo vacío + red → bajarlo sin cerrar la hoja.
+  Future<void> _asegurarCatalogo() async {
+    final catalogos = RidaAuthProvider.instance.catalogos;
+    if (catalogos.categoriasAyuda.isNotEmpty) return;
+    if (!RidaConnectivityProvider.instance.enLinea) return;
+    if (!mounted) return;
+    setState(() => _descargandoCatalogo = true);
+    final ok = await RidaAuthProvider.instance.refrescarCatalogosNecesidades();
+    if (!mounted) return;
+    setState(() => _descargandoCatalogo = false);
+    if (!ok) {
+      setState(() => _errorForm =
+          'No se pudo descargar el catálogo. Revisa la conexión.');
+    }
+  }
+
+  /// Categorías activas (espejo de `categoriasActivas` del store web).
+  List<ItemCatalogo> _categoriasActivas(Catalogos catalogos) =>
+      catalogos.categoriasAyuda.where((c) => c.activo).toList();
+
+  /// Categorías ya usadas por la familia, excluyendo la fila en edición
+  /// (por eso al editar puedes dejar la misma categoría).
+  Set<int> _categoriasUsadas(List<Necesidad> necesidades) => necesidades
+      .where((n) => n.idCategoriaAyuda != null)
+      .where((n) => n.idNecesidadOff != _editando?.idNecesidadOff)
+      .map((n) => n.idCategoriaAyuda!)
+      .toSet();
+
+  void _nuevaNecesidad() {
+    setState(() {
+      _editando = null;
+      _categoriaSel = null;
+      _errorForm = null;
+      _modoForm = true;
+    });
+  }
+
+  void _editar(Necesidad n) {
+    setState(() {
+      _editando = n;
+      _categoriaSel = n.idCategoriaAyuda;
+      _errorForm = null;
+      _modoForm = true;
+    });
+  }
+
+  void _salirForm() {
+    setState(() {
+      _modoForm = false;
+      _editando = null;
+      _categoriaSel = null;
+      _errorForm = null;
+    });
+  }
+
+  Future<void> _guardar() async {
+    final categoria = _categoriaSel;
+    if (categoria == null) return;
+    final emp = context.read<EmpadronamientoProvider>();
+    final nombre = RidaAuthProvider.instance.catalogos.categoriasAyuda
+        .where((c) => c.id == categoria)
+        .map((c) => c.nombre)
+        .firstOrNull;
+    if (nombre == null) return;
+
+    final ok = _editando == null
+        ? await emp.agregarNecesidad(
+            idFamiliaOff: widget.idFamiliaOff,
+            idCategoriaAyuda: categoria,
+            categoriaNombre: nombre,
+          )
+        : await emp.editarNecesidadCategoria(
+            _editando!,
+            idCategoriaAyuda: categoria,
+            categoriaNombre: nombre,
+          );
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _errorForm =
+          emp.error ?? 'Esa categoría ya está registrada para esta familia.');
+      return;
+    }
+    _salirForm();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Necesidad "$nombre" guardada.'),
+        backgroundColor: AppColors.aprobado,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _eliminar(Necesidad n) async {
+    final emp = context.read<EmpadronamientoProvider>();
+    final ok = await confirmarAccion(
+      context,
+      titulo: 'Eliminar necesidad',
+      mensaje:
+          'Se eliminará "${n.categoriaNombre}" de esta familia. '
+          'Esta acción no se puede deshacer.',
+      textoConfirmar: 'Eliminar',
+      destructivo: true,
+      icono: Icons.delete_outline,
+    );
+    if (!ok || !mounted) return;
+    await emp.eliminarNecesidad(n);
+    // Refresca la lista local (provider notifica al watcher).
+    await emp.abrirFamilia(widget.idFamiliaOff);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final catalogos = RidaAuthProvider.instance.catalogos;
-    final categorias = catalogos.categoriasAyuda;
-    final articulos = _categoria == null
-        ? const <ItemCatalogo>[]
-        : catalogos.articulosDeCategoria(_categoria!);
+    final emp = context.watch<EmpadronamientoProvider>();
+    final necesidades = emp.necesidades;
+    final catalogos = context.watch<RidaAuthProvider>().catalogos;
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // --- cabecera ---
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -82,20 +199,25 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Agregar necesidades',
-                  style: TextStyle(
+                const SizedBox(height: 14),
+                Text(
+                  _modoForm
+                      ? (_editando == null ? 'Nueva necesidad' : 'Editar necesidad')
+                      : 'Necesidades de la familia',
+                  style: const TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Elige una categoría y suma los artículos que necesita la '
-                  'familia.',
-                  style: TextStyle(
+                Text(
+                  _modoForm
+                      ? 'La necesidad indica QUÉ tipo de ayuda requiere el '
+                            'hogar; la cantidad la calcula el sistema.'
+                      : 'Una necesidad por categoría. Registra las que '
+                            'requiere esta familia.',
+                  style: const TextStyle(
                     fontSize: 13,
                     height: 1.35,
                     color: AppColors.textSecondary,
@@ -104,351 +226,216 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
               ],
             ),
           ),
-
-          if (categorias.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: EstadoVacio(
-                icono: Icons.inventory_2_outlined,
-                titulo: 'Catálogo no disponible',
-                mensaje:
-                    'No se descargó el catálogo de artículos. Sincroniza desde '
-                    'Perfil e inténtalo de nuevo.',
-                accionTexto: 'Cerrar',
-                onAccion: () => Navigator.pop(context),
-              ),
-            )
-          else ...[
-            // --- categorías ---
-            SizedBox(
-              height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                children: categorias
-                    .map(
-                      (c) => Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(c.nombre),
-                          selected: _categoria == c.id,
-                          onSelected: (_) => setState(() => _categoria = c.id),
-                          showCheckmark: false,
-                          backgroundColor: AppColors.surface,
-                          selectedColor: PaletteScope.of(context).primary,
-                          labelStyle: TextStyle(
-                            color: _categoria == c.id
-                                ? Colors.white
-                                : AppColors.textSecondary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // --- artículos ---
-            Flexible(
-              child: articulos.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 28,
-                      ),
-                      child: EstadoVacio(
-                        icono: Icons.category_outlined,
-                        titulo: 'Sin artículos',
-                        mensaje: 'Esta categoría no tiene artículos cargados.',
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                      itemCount: articulos.length,
-                      itemBuilder: (context, i) {
-                        final a = articulos[i];
-                        final enCarrito = _carrito.containsKey(a.id);
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          elevation: 1,
-                          color: enCarrito
-                              ? PaletteScope.of(
-                                  context,
-                                ).primary.withValues(alpha: 0.05)
-                              : null,
-                          child: ListTile(
-                            title: Text(
-                              a.nombre,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            subtitle: a.unidadMedida == null
-                                ? null
-                                : Text(
-                                    'Medida: ${a.unidadMedida}',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                            trailing: enCarrito
-                                ? ChipEstado(
-                                    texto:
-                                        '${_carrito[a.id]!.cantidad} ${a.unidadMedida ?? ""}',
-                                    color: AppColors.aprobado,
-                                    icono: Icons.check,
-                                  )
-                                : IconButton(
-                                    onPressed: () => _agregar(a),
-                                    icon: const Icon(Icons.add_circle),
-                                    color: PaletteScope.of(context).primary,
-                                    tooltip: 'Agregar',
-                                  ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-
-            // --- carrito ---
-            if (_carrito.isNotEmpty) ...[
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'En el carrito (${_carrito.length})',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    for (final item in _carrito.values)
-                      _FilaCarrito(
-                        item: item,
-                        onMenos: () => _restar(item),
-                        onMas: () => _sumar(item),
-                        onPrioridad: (p) => setState(() => item.prioridad = p),
-                        onQuitar: () => _quitarDelCarrito(item),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-
-            // --- acciones ---
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: AccionSecundaria(
-                      texto: 'Cancelar',
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: AccionPrincipal(
-                      texto: _carrito.isEmpty
-                          ? 'Guardar'
-                          : 'Guardar ${_carrito.length}',
-                      icono: Icons.check,
-                      onPressed: _carrito.isEmpty ? null : _guardar,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          const SizedBox(height: 8),
+          Flexible(
+            child: _modoForm
+                ? _formulario(catalogos, necesidades)
+                : _lista(necesidades, emp),
+          ),
+          _pie(emp),
         ],
       ),
     );
   }
 
-  void _agregar(ItemCatalogo a) {
-    setState(() {
-      final existente = _carrito[a.id];
-      if (existente == null) {
-        _carrito[a.id] = _ItemCarrito(a);
-      } else {
-        existente.cantidad = '${existente.cantidadNumerica + 1}';
-      }
-    });
-  }
+  // --- modo lista -------------------------------------------------------------
 
-  /// Quitar un artículo del carrito pide confirmación: es un dato que se está
-  /// escribiendo para esta familia y perderlo obliga a volver a buscarlo.
-  Future<void> _quitarDelCarrito(_ItemCarrito item) async {
-    final ok = await confirmarAccion(
-      context,
-      titulo: 'Quitar del carrito',
-      mensaje: 'Se quitará "${item.articulo.nombre}" (${item.cantidad}) de esta '
-          'necesidad. Todavía no se ha guardado nada.',
-      textoConfirmar: 'Quitar',
-      destructivo: true,
-      icono: Icons.delete_outline,
-    );
-    if (!ok || !mounted) return;
-    setState(() => _carrito.remove(item.articulo.id));
-  }
-
-  void _sumar(_ItemCarrito item) {
-    setState(() => item.cantidad = '${item.cantidadNumerica + 1}');
-  }
-
-  void _restar(_ItemCarrito item) {
-    setState(() {
-      final nuevo = item.cantidadNumerica - 1;
-      if (nuevo <= 0) {
-        _carrito.remove(item.articulo.id);
-      } else {
-        item.cantidad = '$nuevo';
-      }
-    });
-  }
-
-  Future<void> _guardar() async {
-    final emp = context.read<EmpadronamientoProvider>();
-    final items = _carrito.values.toList();
-
-    for (final item in items) {
-      await emp.agregarNecesidad(
-        idFamiliaOff: widget.idFamiliaOff,
-        idArticulo: item.articulo.id,
-        idCategoriaAyuda: item.articulo.idCategoriaAyuda ?? _categoria ?? 0,
-        cantidad: formatCantidad(item.cantidad),
-        prioridad: item.prioridad,
-        articuloNombre: item.articulo.nombre,
-        articuloCodigo: item.articulo.codigo,
-        categoriaNombre: RidaAuthProvider.instance.catalogos.nombreCategoria(
-          item.articulo.idCategoriaAyuda ?? _categoria,
+  Widget _lista(List<Necesidad> necesidades, EmpadronamientoProvider emp) {
+    if (necesidades.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: EstadoVacio(
+          icono: Icons.add_shopping_cart,
+          titulo: 'Sin necesidades registradas',
+          mensaje:
+              'Toca "Agregar necesidad" para indicar qué tipo de ayuda '
+              'requiere esta familia.',
         ),
-        unidadMedida: item.articulo.unidadMedida,
+      );
+    }
+    return ListView.builder(
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      itemCount: necesidades.length,
+      itemBuilder: (context, i) {
+        final n = necesidades[i];
+        final titulo = n.categoriaNombre.isNotEmpty
+            ? n.categoriaNombre
+            : (n.articuloNombre.isNotEmpty ? n.articuloNombre : 'Necesidad');
+        return Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          elevation: 1,
+          child: ListTile(
+            leading: const Icon(Icons.local_fire_department_outlined),
+            title: Text(
+              titulo,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: n.sincronizada
+                ? null
+                : const Text(
+                    'Pendiente de sincronizar',
+                    style: TextStyle(fontSize: 12),
+                  ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  onPressed: () => _editar(n),
+                  icon: const Icon(Icons.edit_outlined),
+                  tooltip: 'Editar',
+                  color: PaletteScope.of(context).primary,
+                ),
+                IconButton(
+                  onPressed: () => _eliminar(n),
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Eliminar',
+                  color: AppColors.error,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // --- modo formulario ---------------------------------------------------------
+
+  Widget _formulario(Catalogos catalogos, List<Necesidad> necesidades) {
+    final categorias = _categoriasActivas(catalogos);
+    final usadas = _categoriasUsadas(necesidades);
+
+    if (_descargandoCatalogo && categorias.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (categorias.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: EstadoVacio(
+          icono: Icons.inventory_2_outlined,
+          titulo: 'Catálogo no disponible',
+          mensaje: _errorForm ??
+              'No se pudo descargar el catálogo de categorías. Toca reintentar.',
+          accionTexto: 'Reintentar',
+          onAccion: _asegurarCatalogo,
+        ),
       );
     }
 
-    if (!mounted) return;
-    Navigator.pop(context);
-    mostrarAviso(
-      context,
-      items.length == 1
-          ? 'Necesidad agregada.'
-          : '${items.length} necesidades agregadas.',
-    );
-  }
-}
-
-class _FilaCarrito extends StatelessWidget {
-  const _FilaCarrito({
-    required this.item,
-    required this.onMenos,
-    required this.onMas,
-    required this.onPrioridad,
-    required this.onQuitar,
-  });
-
-  final _ItemCarrito item;
-  final VoidCallback onMenos;
-  final VoidCallback onMas;
-  final ValueChanged<int> onPrioridad;
-  final VoidCallback onQuitar;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = switch (item.prioridad) {
-      1 => AppColors.error,
-      2 => AppColors.enRevision,
-      _ => AppColors.aprobado,
-    };
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  item.articulo.nombre,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
+    return ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      children: [
+        const Text(
+          'Categoría',
+          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: categorias.map((c) {
+            final bloqueada = usadas.contains(c.id);
+            final seleccionada = _categoriaSel == c.id;
+            return ChoiceChip(
+              label: Text(bloqueada ? '${c.nombre} (ya registrada)' : c.nombre),
+              selected: seleccionada,
+              onSelected: bloqueada
+                  ? null
+                  : (_) => setState(() {
+                        _categoriaSel = c.id;
+                        _errorForm = null;
+                      }),
+              showCheckmark: false,
+              disabledColor: AppColors.surface,
+              backgroundColor: Colors.white,
+              selectedColor: PaletteScope.of(context).primary,
+              labelStyle: TextStyle(
+                fontSize: 13,
+                color: bloqueada
+                    ? AppColors.textSecondary.withValues(alpha: 0.6)
+                    : seleccionada
+                    ? Colors.white
+                    : AppColors.textSecondary,
+                fontWeight: FontWeight.w600,
               ),
-              IconButton(
-                onPressed: onMenos,
-                icon: const Icon(Icons.remove_circle_outline, size: 22),
-                visualDensity: VisualDensity.compact,
-              ),
-              SizedBox(
-                width: 38,
-                child: Text(
-                  item.cantidad,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              IconButton(
-                onPressed: onMas,
-                icon: const Icon(Icons.add_circle_outline, size: 22),
-                visualDensity: VisualDensity.compact,
-              ),
-              IconButton(
-                onPressed: onQuitar,
-                icon: const Icon(Icons.delete_outline, size: 20),
-                color: AppColors.error,
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-          // Prioridad: selector de un toque, no un desplegable.
-          Row(
-            children: [
-              const Text(
-                'Prioridad',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(width: 10),
-              for (final p in const [(1, 'Alta'), (2, 'Media'), (3, 'Baja')])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(p.$2),
-                    selected: item.prioridad == p.$1,
-                    onSelected: (_) => onPrioridad(p.$1),
-                    showCheckmark: false,
-                    visualDensity: VisualDensity.compact,
-                    labelStyle: TextStyle(
-                      fontSize: 11.5,
-                      color: item.prioridad == p.$1
-                          ? Colors.white
-                          : AppColors.textSecondary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    backgroundColor: AppColors.surface,
-                    selectedColor: p.$1 == 1 ? AppColors.error : color,
-                    side: BorderSide(color: AppColors.divider),
-                  ),
-                ),
-            ],
+            );
+          }).toList(),
+        ),
+        if (_errorForm != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            _errorForm!,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.error,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
-      ),
+      ],
+    );
+  }
+
+  // --- pie ---------------------------------------------------------------------
+
+  Widget _pie(EmpadronamientoProvider emp) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      child: _modoForm
+          ? Row(
+              children: [
+                Expanded(
+                  child: AccionSecundaria(
+                    texto: 'Cancelar',
+                    onPressed: _salirForm,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: AccionPrincipal(
+                    texto: _editando == null
+                        ? 'Guardar necesidad'
+                        : 'Guardar cambios',
+                    icono: _editando == null ? Icons.add : Icons.edit,
+                    cargando: emp.guardando,
+                    // disabled hasta elegir categoría (`puedeAgregar` web).
+                    onPressed: _categoriaSel == null || emp.guardando
+                        ? null
+                        : _guardar,
+                  ),
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(
+                  // "Cerrar" (antes "Finalizar"): cierra la hoja; los cambios
+                  // ya quedaron guardados en SQLite y encolados para el sync.
+                  child: AccionSecundaria(
+                    texto: 'Cerrar',
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: AccionPrincipal(
+                    texto: 'Agregar necesidad',
+                    icono: Icons.add,
+                    onPressed: _nuevaNecesidad,
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

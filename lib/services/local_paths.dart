@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../config/api_config.dart';
+
 /// Resolve de rutas locales tras el reubicado del contenedor de iOS.
 ///
 /// iOS cambia el UUID de la sandbox (`/…/Application/<UUID>/`) en CADA
@@ -12,20 +14,65 @@ import 'package:path_provider/path_provider.dart';
 /// versiones, por eso allí nunca se nota.
 ///
 /// Estos helpers reubican el archivo por NOMBRE en las carpetas conocidas
-/// (`report_photos/`, `motor_ia/`, `documentos_edan/`, raíz de Documents).
-/// Si la ruta absoluta todavía existe, se devuelve intacta: en Android y en
-/// un iOS sin actualización el comportamiento es idéntico al anterior.
+/// (`report_photos/<entorno>`, `motor_ia/<entorno>`,
+/// `documentos_edan/<entorno>` y las legacy sin subcarpeta, raíz de
+/// Documents). Si la ruta absoluta todavía existe, se devuelve intacta: en
+/// Android y en un iOS sin actualización el comportamiento es idéntico al
+/// anterior.
 class LocalPaths {
   LocalPaths._();
 
+  /// Subcarpeta de entorno activo: `pruebas` (api.climbat.net) o
+  /// `principal` (sinagersat.defensacivil.gob.bo). Los datos escritos
+  /// mientras un entorno está activo quedan aislados del otro.
+  static String get subcarpetaEntorno =>
+      ApiConfig.esPruebas ? 'pruebas' : 'principal';
+
+  /// Nombre de la otra subcarpeta de entorno (para resolver archivos que
+  /// quedaron ahí antes del aislamiento o tras un cambio de switch).
+  static String get _subcarpetaOtroEntorno =>
+      ApiConfig.esPruebas ? 'principal' : 'pruebas';
+
   /// Carpetas relativas a `Documents/` donde la app persiste archivos, en el
-  /// orden en que se buscan. La cadena vacía = raíz de Documents.
-  static const List<String> _subCarpetas = [
-    'report_photos',
-    'motor_ia',
-    'documentos_edan',
-    '',
-  ];
+  /// orden en que se buscan (primero el entorno activo, luego el otro y las
+  /// rutas legacy). La cadena vacía = raíz de Documents.
+  static List<String> _subCarpetas() => [
+        for (final base in const [
+          'report_photos',
+          'edan_fotos',
+          'motor_ia',
+          'documentos_edan',
+        ]) ...[
+          p.join(base, subcarpetaEntorno),
+          p.join(base, _subcarpetaOtroEntorno),
+          base,
+        ],
+        '',
+      ];
+
+  /// `Documents/<base>/<entorno>` creado y listo para escribir.
+  static Future<Directory> _carpetaEntorno(String base) async {
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory(p.join(docs.path, base, subcarpetaEntorno));
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  /// Carpeta de fotos del entorno activo: `report_photos/pruebas` o
+  /// `report_photos/principal` (las fotos antiguas siguen resolviéndose
+  /// desde la carpeta compartida `report_photos/`).
+  static Future<Directory> carpetaFotos() => _carpetaEntorno('report_photos');
+
+  /// Carpeta del canal de fotos heredado `edan_fotos/<entorno>` (motor V1 y
+  /// servicio respo). Igual de aislada que `report_photos`.
+  static Future<Directory> carpetaEdanFotos() => _carpetaEntorno('edan_fotos');
+
+  /// Carpeta de documentos del repositorio EDAN del entorno activo.
+  static Future<Directory> carpetaDocumentosEdan() =>
+      _carpetaEntorno('documentos_edan');
+
+  /// Carpeta de documentos del MotorIA del entorno activo.
+  static Future<Directory> carpetaMotorIa() => _carpetaEntorno('motor_ia');
 
   /// Devuelve una ruta absoluta usable para [rutaGuardada], o `null` si los
   /// bytes no aparecen en ninguna parte. Nunca lanza: sin acceso al storage
@@ -37,7 +84,7 @@ class LocalPaths {
       final docs = (await getApplicationDocumentsDirectory()).path;
       final nombre = p.basename(rutaGuardada);
       if (nombre.isEmpty || nombre == '.' || nombre == '..') return null;
-      for (final sub in _subCarpetas) {
+      for (final sub in _subCarpetas()) {
         final candidato = sub.isEmpty
             ? File(p.join(docs, nombre))
             : File(p.join(docs, sub, nombre));

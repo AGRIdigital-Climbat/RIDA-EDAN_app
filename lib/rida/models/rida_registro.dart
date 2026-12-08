@@ -160,10 +160,10 @@ class Necesidad {
     uuidNecesidad: _str(j['uuid_necesidad']),
     idFamiliaOff: _str(j['id_familia_off']),
     uuidFamilia: _str(j['uuid_familia']),
-    idArticulo: _int(j['id_articulo']),
+    idArticulo: _idCat(j['id_articulo']),
     articuloNombre: _str(j['articulo_nombre']) ?? '',
     articuloCodigo: _str(j['articulo_codigo']) ?? '',
-    idCategoriaAyuda: _int(j['id_categoria_ayuda']),
+    idCategoriaAyuda: _idCat(j['id_categoria_ayuda']),
     categoriaNombre: _str(j['categoria_nombre']) ?? '',
     unidadDeMedida: _str(j['unidad_de_medida']),
     cantidad: _str(j['cantidad']) ?? '0',
@@ -234,21 +234,24 @@ class Necesidad {
     String? cantidad,
     int? prioridad,
     String? idFamiliaOff,
+    String? idNecesidadOff,
     String? uuidNecesidad,
     String? uuidFamilia,
+    int? idCategoriaAyuda,
+    String? categoriaNombre,
   }) => Necesidad(
     idNecesidad: idNecesidad ?? this.idNecesidad,
     idFamilia: idFamilia,
     idFormulario: idFormulario,
-    idNecesidadOff: idNecesidadOff,
+    idNecesidadOff: idNecesidadOff ?? this.idNecesidadOff,
     uuidNecesidad: uuidNecesidad ?? this.uuidNecesidad,
     idFamiliaOff: idFamiliaOff ?? this.idFamiliaOff,
     uuidFamilia: uuidFamilia ?? this.uuidFamilia,
     idArticulo: idArticulo,
     articuloNombre: articuloNombre,
     articuloCodigo: articuloCodigo,
-    idCategoriaAyuda: idCategoriaAyuda,
-    categoriaNombre: categoriaNombre,
+    idCategoriaAyuda: idCategoriaAyuda ?? this.idCategoriaAyuda,
+    categoriaNombre: categoriaNombre ?? this.categoriaNombre,
     unidadDeMedida: unidadDeMedida,
     cantidad: cantidad ?? this.cantidad,
     prioridad: prioridad ?? this.prioridad,
@@ -334,12 +337,12 @@ class PersonaEncontrada {
         sexo: _str(j['sexo']),
         numeroDocumento: _str(j['numero_documento']),
         tipoDocumento: _str(j['tipo_documento']) ?? 'CARNET',
-        idParentesco: _int(j['id_parentesco']),
+        idParentesco: _idCat(j['id_parentesco']),
         parentescoNombre: _str(j['parentesco_nombre']) ?? '',
         esJefe: j['es_jefe'] == true,
         gestanteSemanas: _int(j['gestante_semanas']),
         lactanteMeses: _int(j['lactante_meses']),
-        idDiscapacidad: _int(j['id_discapacidad']),
+        idDiscapacidad: _idCat(j['id_discapacidad']),
         discapacidadNombre: _str(j['discapacidad_nombre']) ?? '',
         telefono: _str(j['telefono']),
         idEdanLocalidad: _int(j['id_edan_localidad']),
@@ -410,6 +413,15 @@ int? _int(dynamic v) {
   if (v is double) return v.toInt();
   if (v == null) return null;
   return int.tryParse(v.toString());
+}
+
+/// Clave foránea de catálogo: los ids reales arrancan en 1 y el backend usa
+/// 0 como centinela (p. ej. `cat-tipo-albergue` en pruebas). Un 0 guardado
+/// reventaba los `DropdownButton` ("exactly one item with value: 0") y
+/// ensuciaba el payload del sync; se normaliza a null (= sin especificar).
+int? _idCat(dynamic v) {
+  final n = _int(v);
+  return (n == null || n == 0) ? null : n;
 }
 
 String? _str(dynamic v) {

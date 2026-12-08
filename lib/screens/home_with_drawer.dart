@@ -7,6 +7,7 @@ import '../providers/connectivity_provider.dart';
 import '../services/database_helper.dart';
 import '../services/image_service.dart';
 import '../services/sync_manager.dart';
+import '../rida/services/database_helper.dart' as rida_db;
 import '../widgets/app_drawer.dart';
 import '../widgets/slide_drawer.dart';
 import 'sistema_selector_screen.dart';
@@ -98,6 +99,11 @@ class _HomeWithDrawerState extends State<HomeWithDrawer>
       SyncManager.instance.reset();
       await ImageService().clearAllImages();
       await DatabaseHelper.instance.clearAll();
+      // La sesion es del ENTORNO y sirve para EDAN y RIDA: al cerrarla se
+      // limpia tambien la BD del RIDA de ESE entorno (nunca la del otro).
+      try {
+        await rida_db.RidaDatabaseHelper.instance.limpiarTodo();
+      } catch (_) {}
       await auth.logout();
       if (mounted) {
         nav.pushReplacement(

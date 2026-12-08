@@ -227,6 +227,25 @@ class SelectorRida<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Aserción de DropdownButton: debe existir EXACTAMENTE un item por value.
+    // `ItemCatalogo.desdeJson` pone id=0 por defecto cuando el JSON no trae la
+    // clave esperada, así que el catálogo puede venir con varios items en 0 o
+    // duplicados. Se limpian aquí (fuente única) para no romper NINGUN
+    // selector: se descarta el centinela 0 y los values repetidos, y el valor
+    // pasado se anula si no queda un item coincidente.
+    final itemsLimpios = <DropdownMenuItem<T>>[];
+    final vistos = <Object?>[];
+    for (final item in items) {
+      final v = item.value;
+      if (v is int && v == 0) continue; // centinela de catálogo sin id real
+      if (vistos.contains(v)) continue; // duplicado
+      vistos.add(v);
+      itemsLimpios.add(item);
+    }
+    final valorValido = (valor == null || (valor is int && valor == 0))
+        ? null
+        : (itemsLimpios.any((e) => e.value == valor) ? valor : null);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -242,8 +261,8 @@ class SelectorRida<T> extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<T>(
-            initialValue: valor,
-            items: items,
+            initialValue: valorValido,
+            items: itemsLimpios,
             onChanged: enabled ? onChanged : null,
             isExpanded: true,
             style: const TextStyle(fontSize: 16, color: AppColors.textPrimary),

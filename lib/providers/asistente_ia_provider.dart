@@ -18,7 +18,9 @@ class AsistenteIAProvider extends ChangeNotifier {
   bool _isSpeaking = false;
   bool _isProcessing = false;
   bool _cancelado = false;
-  bool _vozHabilitada = true;
+  // Por defecto, modo TEXTO (el usuario activa la voz desde la barra del
+  // chat). Así al abrir el asistente no habla ni abre el micrófono solo.
+  bool _vozHabilitada = false;
   String _bufferIA = '';
   String _textoEscuchado = '';
   bool _huboError = false;
@@ -68,10 +70,11 @@ class AsistenteIAProvider extends ChangeNotifier {
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      _vozHabilitada = prefs.getBool('asistente_voz_habilitada') ?? true;
+      // Sin preferencia guardada = modo texto por defecto (EDAN y RIDA).
+      _vozHabilitada = prefs.getBool('asistente_voz_habilitada') ?? false;
     } catch (e) {
       debugPrint('[AsistenteIA] No se pudieron leer preferencias: $e');
-      _vozHabilitada = true;
+      _vozHabilitada = false;
     }
     notifyListeners();
   }

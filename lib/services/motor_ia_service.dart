@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 import '../config/api_config.dart';
+import 'local_paths.dart';
 
 class MotorTipo {
   final int id;
@@ -151,9 +151,8 @@ class MotorIA {
   }
 
   static Future<String> _dirDocumentos() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final carpeta = Directory('${dir.path}${Platform.pathSeparator}motor_ia');
-    if (!await carpeta.exists()) await carpeta.create(recursive: true);
+    // Carpeta por entorno: motor_ia/pruebas o motor_ia/principal.
+    final carpeta = await LocalPaths.carpetaMotorIa();
     return carpeta.path;
   }
 

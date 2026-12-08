@@ -579,79 +579,71 @@ class TarjetaNecesidad extends StatelessWidget {
   const TarjetaNecesidad({
     super.key,
     required this.necesidad,
-    required this.onAlternar,
     this.onEliminar,
   });
 
   final Necesidad necesidad;
-  final VoidCallback onAlternar;
   final VoidCallback? onEliminar;
 
   @override
   Widget build(BuildContext context) {
-    final entregada = necesidad.entregada;
     final prioridad = necesidad.prioridad;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 1,
-      color: entregada ? AppColors.aprobado.withValues(alpha: 0.05) : null,
-      child: InkWell(
-        onTap: onAlternar,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Checkbox(
-                value: entregada,
-                onChanged: (_) => onAlternar(),
-                activeColor: AppColors.aprobado,
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      necesidad.articuloNombre.isEmpty
-                          ? 'Artículo #${necesidad.idArticulo}'
-                          : necesidad.articuloNombre,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        decoration: entregada
-                            ? TextDecoration.lineThrough
-                            : null,
-                        color: entregada
-                            ? AppColors.textSecondary
-                            : AppColors.textPrimary,
-                      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(Icons.inventory_2_outlined, color: AppColors.textSecondary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    // Necesidades por categoría (modal web): sin artículo,
+                    // el título es la categoría de ayuda.
+                    necesidad.articuloNombre.isNotEmpty
+                        ? necesidad.articuloNombre
+                        : (necesidad.categoriaNombre.isNotEmpty
+                              ? necesidad.categoriaNombre
+                              : 'Artículo #${necesidad.idArticulo}'),
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${necesidad.cantidad} '
-                      '${necesidad.unidadDeMedida ?? "unidad(es)"}'
-                      ' · ${ValidadorNecesidadLabel.prioridad(prioridad)}',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textSecondary,
-                      ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    necesidad.articuloNombre.isEmpty &&
+                            necesidad.categoriaNombre.isNotEmpty
+                        // Necesidad por categoría: sin cantidad en pantalla
+                        // (el motor E1 la calcula con el kit municipal).
+                        ? ValidadorNecesidadLabel.prioridad(prioridad)
+                        : '${necesidad.cantidad} '
+                              '${necesidad.unidadDeMedida ?? "unidad(es)"}'
+                              ' · ${ValidadorNecesidadLabel.prioridad(prioridad)}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              if (prioridad == 1 && !entregada)
-                const ChipEstado(texto: 'Alta', color: AppColors.error),
-              if (onEliminar != null)
-                IconButton(
-                  onPressed: onEliminar,
-                  icon: const Icon(Icons.delete_outline),
-                  color: AppColors.error,
-                  visualDensity: VisualDensity.compact,
-                ),
-            ],
-          ),
+            ),
+            if (prioridad == 1)
+              const ChipEstado(texto: 'Alta', color: AppColors.error),
+            if (onEliminar != null)
+              IconButton(
+                onPressed: onEliminar,
+                icon: const Icon(Icons.delete_outline),
+                color: AppColors.error,
+                visualDensity: VisualDensity.compact,
+              ),
+          ],
         ),
       ),
     );

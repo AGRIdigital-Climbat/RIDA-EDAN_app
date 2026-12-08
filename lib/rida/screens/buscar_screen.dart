@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/volver_al_menu.dart';
 import '../config/theme.dart';
 import '../models/catalogos.dart';
 import '../models/rida_evento.dart';
@@ -78,6 +79,7 @@ class _BuscarScreenState extends State<BuscarScreen> {
     return Scaffold(
       backgroundColor: paleta.background,
       appBar: AppBar(
+        leading: menuLeadingEnEscritorio(),
         title: const Text('Buscar persona', style: TextStyle(fontSize: 17)),
       ),
       body: Column(

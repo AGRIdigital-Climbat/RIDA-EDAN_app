@@ -10,6 +10,11 @@ import 'config/theme.dart';
 import 'providers/auth_provider.dart';
 import 'providers/reporte_provider.dart';
 import 'providers/connectivity_provider.dart';
+import 'rida/providers/auth_provider.dart' as rida_auth;
+import 'rida/providers/connectivity_provider.dart' as rida_conn;
+import 'rida/providers/empadronamiento_provider.dart' as rida_emp;
+import 'rida/providers/rida_provider.dart' as rida_list;
+import 'rida/providers/sync_provider.dart' as rida_sync;
 import 'screens/splash_screen.dart';
 import 'services/connectivity_service.dart';
 import 'services/app_logger.dart';
@@ -100,6 +105,32 @@ void main() {
           ChangeNotifierProvider(create: (_) => ReporteProvider()),
           ChangeNotifierProvider<ConnectivityProvider>.value(
             value: connectivityProvider,
+          ),
+          // Providers del RIDA (singletons): se exponen TAMBIÉN a nivel de la
+          // app porque las hojas y rutas que RIDA abre con
+          // `showModalBottomSheet`/`Navigator.push` (detalle de evento,
+          // formulario, familia, integrante, sheets) viven sobre el Navigator
+          // raíz, FUERA del MultiProvider de `RidaEntry`: sin esto lanzan
+          // "Could not find the correct Provider<RidaProvider>…". El `.value`
+          // no crea ni dispone nada; la inicialización la sigue arrancando
+          // `RidaEntry` al entrar (y `RidaEntry` re-expone la misma instancia,
+          // así que sus pestañas no cambian de comportamiento).
+          // `ShellProvider` se queda local a `RidaEntry`: es por entrada, no
+          // singleton, y ninguna ruta externa lo lee.
+          ChangeNotifierProvider<rida_auth.RidaAuthProvider>.value(
+            value: rida_auth.RidaAuthProvider.instance,
+          ),
+          ChangeNotifierProvider<rida_conn.RidaConnectivityProvider>.value(
+            value: rida_conn.RidaConnectivityProvider.instance,
+          ),
+          ChangeNotifierProvider<rida_sync.RidaSyncProvider>.value(
+            value: rida_sync.RidaSyncProvider.instance,
+          ),
+          ChangeNotifierProvider<rida_list.RidaProvider>.value(
+            value: rida_list.RidaProvider.instance,
+          ),
+          ChangeNotifierProvider<rida_emp.EmpadronamientoProvider>.value(
+            value: rida_emp.EmpadronamientoProvider.instance,
           ),
         ],
         child: const MyApp(),

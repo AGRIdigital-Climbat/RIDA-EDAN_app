@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/volver_al_menu.dart';
 import '../config/theme.dart';
 import '../models/rida_evento.dart';
 import '../providers/auth_provider.dart';
@@ -37,6 +38,7 @@ class InicioScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: PaletteScope.of(context).background,
       appBar: AppBar(
+        leading: menuLeadingEnEscritorio(),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

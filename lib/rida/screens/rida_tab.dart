@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/volver_al_menu.dart';
 import '../config/theme.dart';
 import '../models/rida_evento.dart';
 import '../providers/connectivity_provider.dart';
@@ -28,6 +29,7 @@ class RidaTab extends StatelessWidget {
     return Scaffold(
       backgroundColor: PaletteScope.of(context).background,
       appBar: AppBar(
+        leading: menuLeadingEnEscritorio(),
         title: const Text('RIDA'),
         actions: [
           IconButton(

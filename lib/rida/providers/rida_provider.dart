@@ -88,6 +88,25 @@ class RidaProvider extends ChangeNotifier {
     }
   }
 
+  /// Llena la lista desde SQLite SIN tocar la red. Se llama al terminar la
+  /// descarga de entrada (`RidaAuthProvider._descargar`), cuya `descargarEdan`
+  /// ya dejó los EDAN aprobados persistidos: sin esto la lista en memoria
+  /// quedaba vacía y las tarjetas no aparecían hasta pulsar «Actualizar».
+  /// Si hay una carga o refresco en vuelo, se salta: esa llamada ya pondrá
+  /// datos más frescos.
+  Future<void> cargarDesdeLocal() async {
+    if (_cargando || _refrescando) return;
+    _cargando = true;
+    _error = null;
+    notifyListeners();
+    try {
+      _edan = await _service.leerEdanLocales();
+    } finally {
+      _cargando = false;
+      notifyListeners();
+    }
+  }
+
   /// Pull-to-refresh.
   Future<void> refrescar() async {
     _refrescando = true;

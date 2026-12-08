@@ -12,6 +12,7 @@ import '../models/rida_evento.dart';
 import '../models/rida_registro.dart';
 import '../utils/offline_id.dart';
 import '../utils/rida_texto.dart';
+import '../../config/api_config.dart';
 
 /// Nombres de tabla en la cola offline.
 const String tablaFamilia = 'familia';
@@ -101,12 +102,27 @@ class SyncOperacion {
 /// **La identidad offline es la PK local.** Cada tabla empadronada se indexa por
 /// su `*_off` y guarda `id_servidor` (nulo hasta que el sync responde). Así el
 /// sync nunca duplica y el deduplicado del backend coincide con el local.
+///
+/// **Aislamiento por entorno (switch Pruebas/Capacitación):** el archivo SQLite
+/// depende del servidor activo —pruebas: `rida.db` (nombre histórico, conserva
+/// los datos ya empadronados), oficial: `rida_principal.db`—. Al mover el
+/// switch, `cambiarEntornoActivo` invoca [resetForEnvChange] y la próxima
+/// [abrir] usa el archivo del entorno nuevo; los datos de uno nunca se leen
+/// desde el otro.
 class RidaDatabaseHelper {
   RidaDatabaseHelper._();
 
   static final RidaDatabaseHelper instance = RidaDatabaseHelper._();
 
-  static const String dbName = 'rida.db';
+  /// Nombre del archivo SQLite para el entorno indicado.
+  /// Pruebas conserva el histórico `rida.db` para no perder datos locales.
+  static String nombreDbParaEnv(bool esPruebas) =>
+      esPruebas ? 'rida.db' : 'rida_principal.db';
+
+  /// Nombre del archivo del entorno ACTIVO (según `ApiConfig.esPruebas`).
+  /// Público para que el cambio de entorno pueda VERIFICAR la BD del RIDA.
+  static String nombreArchivoDb() => nombreDbParaEnv(ApiConfig.esPruebas);
+
   static const int dbVersion = 3;
 
   /// Ruta fija de la base. Solo para tests (`:memory:`); en la app es `null`.
@@ -141,7 +157,19 @@ class RidaDatabaseHelper {
     final prueba = rutaDePrueba;
     if (prueba != null) return prueba;
     final dir = await databaseFactory.getDatabasesPath();
-    return p.join(dir, dbName);
+    return p.join(dir, nombreArchivoDb());
+  }
+
+  /// Cierra el handle actual para que la próxima [abrir] use el archivo del
+  /// entorno activo. Se invoca al mover el switch Pruebas/Capacitación.
+  Future<void> resetForEnvChange() async {
+    final db = _db;
+    _db = null;
+    if (db != null) {
+      try {
+        await db.close();
+      } catch (_) {}
+    }
   }
 
   Future<void> _actualizarEsquema(Database db, int anterior, int nueva) async {
@@ -818,19 +846,19 @@ class RidaDatabaseHelper {
   }
 
   /// Marca una entidad local como sincronizada con el id del servidor.
+  ///
+  /// Actualiza la columna `id_servidor` Y parchea el `payload` (campo
+  /// `id_familia`/`id_integrante`/`id_ubicacion_familia`/`id_necesidad`): los
+  /// getters `sincronizada` se derivan del payload, así que sin el parche la
+  /// fila seguiría "Pendiente" tras un sync exitoso y una edición posterior
+  /// encolaría `crear` en vez de `actualizar`. El parche es tolerante: si el
+  /// JSON no se puede leer, deja solo la columna (no rompe el sync).
   Future<void> registrarIdServidor({
     required String tabla,
     required String idOff,
     required int idServidor,
   }) async {
     final db = await abrir();
-    final columna = switch (tabla) {
-      tablaFamilia => 'id_servidor',
-      tablaIntegrante => 'id_servidor',
-      tablaNecesidad => 'id_servidor',
-      tablaUbicacion => 'id_servidor',
-      _ => 'id_servidor',
-    };
     final nombreTabla = switch (tabla) {
       tablaFamilia => 'familia',
       tablaIntegrante => 'integrante',
@@ -838,9 +866,37 @@ class RidaDatabaseHelper {
       tablaUbicacion => 'ubicacion',
       _ => tabla,
     };
+    final campoPayload = switch (tabla) {
+      tablaFamilia => 'id_familia',
+      tablaIntegrante => 'id_integrante',
+      tablaNecesidad => 'id_necesidad',
+      tablaUbicacion => 'id_ubicacion_familia',
+      _ => 'id_servidor',
+    };
+    final valores = <String, Object?>{'id_servidor': idServidor};
+
+    try {
+      final filas = await db.query(
+        nombreTabla,
+        columns: ['payload'],
+        where: '${columnaIdOff(tabla)} = ?',
+        whereArgs: [idOff],
+        limit: 1,
+      );
+      final raw = filas.isEmpty ? null : filas.first['payload'] as String?;
+      if (raw != null && raw.isNotEmpty) {
+        final d = jsonDecode(raw);
+        if (d is Map) {
+          final m = d.cast<String, dynamic>();
+          m[campoPayload] = idServidor;
+          valores['payload'] = jsonEncode(m);
+        }
+      }
+    } catch (_) {}
+
     await db.update(
       nombreTabla,
-      {columna: idServidor},
+      valores,
       where: '${columnaIdOff(tabla)} = ?',
       whereArgs: [idOff],
     );

@@ -8,6 +8,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:file_picker/file_picker.dart';
 
+import 'local_paths.dart';
+
 /// Servicio de imágenes multiplataforma.
 /// - Android/iOS: image_picker (cámara y galería)
 /// - Windows: file_picker (seleccionar archivo de imagen)
@@ -181,13 +183,11 @@ class ImageService {
     return savedImage.path;
   }
 
-  /// Guarda la foto en la carpeta persistente `report_photos` con el nombre
-  /// `<photoUuid>.<ext>` (Etapa 4: localizable por uuid, sin colisiones por
-  /// timestamp). Crea la carpeta si falta.
+  /// Guarda la foto en la carpeta persistente `report_photos/<entorno>` con
+  /// el nombre `<photoUuid>.<ext>` (Etapa 4: localizable por uuid, sin
+  /// colisiones por timestamp). Crea la carpeta si falta.
   Future<String> savePhotoLocally(XFile image, String photoUuid) async {
-    final appDir = await getApplicationDocumentsDirectory();
-    final dir = Directory('${appDir.path}/report_photos');
-    await dir.create(recursive: true);
+    final dir = await LocalPaths.carpetaFotos();
     var ext = path.extension(image.path).toLowerCase();
     if (ext.isEmpty) ext = '.jpg';
     final savedImage =
@@ -223,16 +223,28 @@ class ImageService {
     try {
       final appDir = await getApplicationDocumentsDirectory();
       final entities = appDir.listSync(recursive: true);
+      final entorno = LocalPaths.subcarpetaEntorno;
       for (final entity in entities) {
         if (entity is File) {
           final ext = path.extension(entity.path).toLowerCase();
-          if (ext == '.jpg' ||
+          final esImagen = ext == '.jpg' ||
               ext == '.jpeg' ||
               ext == '.png' ||
               ext == '.webp' ||
-              ext == '.gif') {
-            await entity.delete();
-          }
+              ext == '.gif';
+          if (!esImagen) continue;
+          // Aislamiento de entornos: solo se borran las fotos del entorno
+          // ACTIVO (`report_photos/pruebas` o `report_photos/principal`).
+          // Las rutas antiguas fuera de esas carpetas ya no pertenecen a
+          // esta BD (cada entorno tiene la suya) y se conservan para no
+          // destruir datos del otro servidor.
+          final segmentos = path
+              .split(path.relative(entity.path, from: appDir.path));
+          final enCarpetaActiva = segmentos.length >= 3 &&
+              segmentos[0] == 'report_photos' &&
+              segmentos[1] == entorno;
+          if (!enCarpetaActiva) continue;
+          await entity.delete();
         }
       }
     } catch (_) {}

@@ -1,11 +1,10 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/asistente_ia.dart';
 import '../config/theme.dart';
 import '../models/rida_evento.dart';
-import '../providers/connectivity_provider.dart';
 import '../providers/rida_provider.dart';
-import '../services/api_service.dart';
 import '../utils/rida_texto.dart';
 import '../widgets/base.dart';
 import '../widgets/tarjetas.dart';
@@ -13,8 +12,9 @@ import 'formulario_screen.dart';
 
 /// Detalle del evento RIDA.
 ///
-/// Muestra el resumen del evento y sus localidades, y es el único lugar donde
-/// se cierra el RIDA.
+/// Muestra el resumen del evento y sus localidades. (La acción de cierre del
+/// RIDA se quitó de esta vista por decisión de producto: la hoja ya no ofrece
+/// "Cerrar RIDA".)
 ///
 /// ⚠️ Las localidades vienen del array embebido de `GET /rida/evento/{id}` y se
 /// filtran por `id_evento_rida`, porque la API devuelve también las de otros
@@ -48,12 +48,13 @@ class _EventoDetailScreenState extends State<EventoDetailScreen> {
     final rida = context.watch<RidaProvider>();
     final evento = rida.evento;
     final localidades = rida.localidades;
-    final enLinea = context.select<RidaConnectivityProvider, bool>(
-      (c) => c.enLinea,
-    );
 
     return Scaffold(
       backgroundColor: PaletteScope.of(context).background,
+      floatingActionButton: AsistenteIaFab(
+        fabColor: PaletteScope.of(context).primary,
+        heroTag: 'asistente_ia_rida_evento',
+      ),
       appBar: AppBar(
         title: Text(
           evento == null ? 'RIDA' : evento.codigoEdan,
@@ -73,9 +74,6 @@ class _EventoDetailScreenState extends State<EventoDetailScreen> {
         onRefresh: () => _cargar(forzarRed: true),
         child: _cuerpo(context, rida, evento, localidades),
       ),
-      bottomNavigationBar: evento == null
-          ? null
-          : _PieEvento(evento: evento, enLinea: enLinea),
     );
   }
 
@@ -316,94 +314,6 @@ class _Metrica extends StatelessWidget {
           style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
       ],
-    );
-  }
-}
-
-/// Pie con la acción de cierre. Solo aparece si el evento está abierto.
-class _PieEvento extends StatelessWidget {
-  const _PieEvento({required this.evento, required this.enLinea});
-
-  final EventoRida evento;
-  final bool enLinea;
-
-  @override
-  Widget build(BuildContext context) {
-    final cerrado = normalizar(evento.estado.codigo) == 'cerrado';
-    if (cerrado || evento.anulado) return const SizedBox.shrink();
-
-    return PieDeAccion(
-      child: OutlinedButton.icon(
-        onPressed: enLinea ? () => _confirmarCierre(context) : null,
-        icon: const Icon(Icons.lock_outline),
-        label: const Text('Cerrar RIDA'),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.error,
-          side: const BorderSide(color: AppColors.error),
-          minimumSize: const Size.fromHeight(kAlturaBoton),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _confirmarCierre(BuildContext context) async {
-    final motivo = await _pedirMotivo(context);
-    if (motivo == null || !context.mounted) return;
-
-    final rida = context.read<RidaProvider>();
-    try {
-      await rida.cerrarEvento(evento.idEventoRida, motivo: motivo);
-      if (!context.mounted) return;
-      mostrarAviso(context, 'RIDA cerrado.');
-    } on RidaApiException catch (e) {
-      if (!context.mounted) return;
-      mostrarAviso(context, e.message, esError: true);
-    }
-  }
-
-  /// Motivo opcional: se puede cerrar sin escribir nada.
-  Future<String?> _pedirMotivo(BuildContext context) async {
-    final controlador = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Cerrar RIDA'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Al cerrar el RIDA no se podrán registrar familias nuevas en sus '
-              'localidades. Los registros que ya hiciste se conservan.',
-              style: TextStyle(fontSize: 14, height: 1.4),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controlador,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Motivo (opcional)',
-                hintText: 'Ej: culminó la atención en campo',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, controlador.text.trim()),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            child: const Text('Cerrar RIDA'),
-          ),
-        ],
-      ),
     );
   }
 }

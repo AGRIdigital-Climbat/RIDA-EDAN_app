@@ -81,6 +81,10 @@ class ItemCatalogo {
         _entero(j['id_estado_evento']) ??
         _entero(j['id_categoria_ayuda']) ??
         _entero(j['id_articulo']) ??
+        // `toJson` escribe la clave genérica `id`: sin leerla aquí, toda fila
+        // cacheada (o provisional) volvía de SQLite con id=0, lo que vaciaba
+        // los dropdowns y violaba su aserción de "un item por value".
+        _entero(j['id']) ??
         0,
     nombre: (j['nombre'] ?? '').toString(),
     codigo: (j['codigo'] ?? '').toString(),

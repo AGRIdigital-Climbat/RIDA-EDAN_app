@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/asistente_ia.dart';
 import '../config/theme.dart';
 import '../models/familia.dart';
 import '../models/integrante.dart';
@@ -51,6 +52,10 @@ class _FamiliaScreenState extends State<FamiliaScreen> {
 
     return Scaffold(
       backgroundColor: PaletteScope.of(context).background,
+      floatingActionButton: AsistenteIaFab(
+        fabColor: PaletteScope.of(context).primary,
+        heroTag: 'asistente_ia_rida_familia',
+      ),
       appBar: AppBar(
         title: Text(
           jefe == null
@@ -204,13 +209,12 @@ class _FamiliaScreenState extends State<FamiliaScreen> {
         if (emp.necesidades.isEmpty)
           _AvisoInterno(
             icono: Icons.add_shopping_cart,
-            texto: 'Registra los artículos que necesita esta familia.',
+            texto: 'Registra las necesidades que tiene esta familia.',
           )
         else
           for (final n in emp.necesidades)
             TarjetaNecesidad(
               necesidad: n,
-              onAlternar: () => emp.alternarNecesidad(n),
               onEliminar: () => _eliminarNecesidad(n),
             ),
       ],
@@ -260,10 +264,13 @@ class _FamiliaScreenState extends State<FamiliaScreen> {
   }
 
   Future<void> _eliminarNecesidad(Necesidad n) async {
+    final etiqueta = n.categoriaNombre.isNotEmpty
+        ? n.categoriaNombre
+        : n.articuloNombre;
     final ok = await confirmarAccion(
       context,
       titulo: 'Quitar necesidad',
-      mensaje: 'Se quitará "${n.articuloNombre}" de esta familia.',
+      mensaje: 'Se quitará "$etiqueta" de esta familia.',
       textoConfirmar: 'Quitar',
       destructivo: true,
       icono: Icons.delete_outline,

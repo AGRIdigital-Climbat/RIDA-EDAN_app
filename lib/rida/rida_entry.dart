@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
 import '../screens/sistema_selector_screen.dart';
+import '../widgets/volver_al_menu.dart';
 import 'providers/auth_provider.dart';
 import 'providers/connectivity_provider.dart';
 import 'providers/empadronamiento_provider.dart';
@@ -66,30 +67,35 @@ class _RidaEntryState extends State<RidaEntry> {
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider<RidaAuthProvider>.value(
-          value: RidaAuthProvider.instance,
-        ),
-        ChangeNotifierProvider<RidaConnectivityProvider>.value(
-          value: RidaConnectivityProvider.instance,
-        ),
-        ChangeNotifierProvider<RidaSyncProvider>.value(
-          value: RidaSyncProvider.instance,
-        ),
-        ChangeNotifierProvider<RidaProvider>.value(
-          value: RidaProvider.instance,
-        ),
-        ChangeNotifierProvider<EmpadronamientoProvider>.value(
-          value: EmpadronamientoProvider.instance,
-        ),
-        ChangeNotifierProvider<ShellProvider>.value(value: _shell),
-      ],
-      child: PaletteScope(
-        palette: Palettes.rida,
-        child: Theme(
-          data: AppTheme.buildTheme(Palettes.rida),
-          child: const _RidaRouter(),
+    // [VolverAlMenu] intercepta el "atrás" en la raíz del sistema: si RIDA se
+    // abrió desde EDAN, regresa a EDAN; si se entró directo desde el menú,
+    // devuelve al selector. No cierra la sesión (singletons intactos).
+    return VolverAlMenu(
+      child: MultiProvider(
+        providers: [
+          ChangeNotifierProvider<RidaAuthProvider>.value(
+            value: RidaAuthProvider.instance,
+          ),
+          ChangeNotifierProvider<RidaConnectivityProvider>.value(
+            value: RidaConnectivityProvider.instance,
+          ),
+          ChangeNotifierProvider<RidaSyncProvider>.value(
+            value: RidaSyncProvider.instance,
+          ),
+          ChangeNotifierProvider<RidaProvider>.value(
+            value: RidaProvider.instance,
+          ),
+          ChangeNotifierProvider<EmpadronamientoProvider>.value(
+            value: EmpadronamientoProvider.instance,
+          ),
+          ChangeNotifierProvider<ShellProvider>.value(value: _shell),
+        ],
+        child: PaletteScope(
+          palette: Palettes.rida,
+          child: Theme(
+            data: AppTheme.buildTheme(Palettes.rida),
+            child: const _RidaRouter(),
+          ),
         ),
       ),
     );

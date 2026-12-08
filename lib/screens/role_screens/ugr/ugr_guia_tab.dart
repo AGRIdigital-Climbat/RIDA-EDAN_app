@@ -393,7 +393,8 @@ class _UgrGuiaTabState extends State<UgrGuiaTab>
   final Set<int> _descargando = <int>{};
   final Map<int, String> _rutasDescargados = <int, String>{};
 
-  static const _prefsKey = 'motor_ia_descargados';
+  static String get _prefsKey =>
+      'motor_ia_descargados_${LocalPaths.subcarpetaEntorno}';
 
   @override
   void initState() {

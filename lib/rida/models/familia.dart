@@ -50,6 +50,12 @@ class Familia {
 
   bool get hayJefe => jefe != null;
 
+  /// Regla de borrado: la familia solo puede eliminarse cuando NO queda ningún
+  /// integrante además del jefe/a (recién creada —sin nadie— o cuando ya se
+  /// borraron todos menos el/la jefe/a). Evita borrar de un golpe una familia
+  /// con registros hechos.
+  bool get puedeEliminar => integrantes.where((i) => !i.esJefe).isEmpty;
+
   int get totalIntegrantes => integrantes.length;
 
   factory Familia.desdeJson(Map<String, dynamic> j) => Familia(
@@ -175,7 +181,7 @@ class UbicacionFamilia {
         uuidUbicacion: _str(j['uuid_ubicacion']),
         coordenadaLat: _double(j['coordenada_lat']),
         coordenadaLon: _double(j['coordenada_lon']),
-        idCatTipoAlbergue: _int(j['id_cat_tipo_albergue']),
+        idCatTipoAlbergue: _idCat(j['id_cat_tipo_albergue']),
         tipoAlbergueNombre: _str(j['tipo_albergue_nombre']) ?? '',
         fechaCreacion: _str(j['fecha_creacion']),
         fechaModificacion: _str(j['fecha_modificacion']),
@@ -218,6 +224,14 @@ int? _int(dynamic v) {
   if (v is double) return v.toInt();
   if (v == null) return null;
   return int.tryParse(v.toString());
+}
+
+/// Clave foránea de catálogo: ids reales arrancan en 1; el backend manda 0
+/// como centinela (p. ej. `cat-tipo-albergue` en pruebas). 0 se normaliza a
+/// null para no romper los `DropdownButton` ni ensuciar el payload del sync.
+int? _idCat(dynamic v) {
+  final n = _int(v);
+  return (n == null || n == 0) ? null : n;
 }
 
 double? _double(dynamic v) {

@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import '../../config/theme.dart';
 import '../../providers/connectivity_provider.dart';
 import '../../providers/reporte_provider.dart';
 import '../../services/auth_service.dart';
 import '../../services/connectivity_service.dart';
+import '../../services/local_paths.dart';
 import '../../services/api/edan_api_v2.dart';
 import '../../services/edan/edan_store_v2.dart';
 import '../../services/sync/edan_sync_engine_v2.dart';
@@ -16,6 +16,7 @@ import '../../services/sync_debug_config.dart';
 import '../../screens/app_debug_screen.dart';
 import '../../widgets/perfil_tab.dart';
 import '../../widgets/asistente_ia.dart';
+import '../../widgets/volver_al_menu.dart';
 import 'resp/resp_dashboard_tab.dart';
 import 'resp/edan/edan_form_wizard.dart';
 import 'resp/resp_galeria_tab.dart';
@@ -319,6 +320,7 @@ class _RespScreenState extends State<RespScreen> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: palette.background,
       appBar: AppBar(
+        leading: menuLeadingEnEscritorio(),
         title: Text(_getTabTitle()),
         centerTitle: false,
         actions: [
@@ -539,9 +541,7 @@ class _RespScreenState extends State<RespScreen> with WidgetsBindingObserver {
       // resolver el directorio, el sync sigue sin descargar (queda pendiente).
       Directory? dirFotos;
       try {
-        final appDir = await getApplicationDocumentsDirectory();
-        dirFotos = Directory('${appDir.path}/report_photos');
-        await dirFotos.create(recursive: true);
+        dirFotos = await LocalPaths.carpetaFotos();
       } catch (_) {
         dirFotos = null;
       }

@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/asistente_ia.dart';
 import '../config/theme.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/shell_provider.dart';
@@ -52,6 +53,13 @@ class ShellScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
+      floatingActionButton: AsistenteIaFab(
+        // Mismo asistente global de EDAN (sin grupo) con el color de RIDA.
+        // Una sola instancia en el shell: vive sobre las 4 pestañas del
+        // IndexedStack sin duplicar el heroTag.
+        fabColor: PaletteScope.of(context).primary,
+        heroTag: 'asistente_ia_rida_shell',
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: indice,
