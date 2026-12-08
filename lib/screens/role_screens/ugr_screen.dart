@@ -156,7 +156,7 @@ class _UgrScreenState extends State<UgrScreen> with WidgetsBindingObserver {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Image.asset(
-              'assets/images/logo_sinager.png',
+              'assets/images/LOGO_VIDECI_foreground.png',
               width: 100,
               height: 100,
               fit: BoxFit.contain,

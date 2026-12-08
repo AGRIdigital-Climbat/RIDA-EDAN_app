@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "net.climbat" "\0"
-            VALUE "FileDescription", "EDAN" "\0"
+            VALUE "CompanyName", "VIDECI" "\0"
+            VALUE "FileDescription", "SINAGER-SAT" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "EDAN" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 net.climbat. All rights reserved." "\0"
-            VALUE "OriginalFilename", "EDAN.exe" "\0"
-            VALUE "ProductName", "EDAN" "\0"
+            VALUE "InternalName", "SINAGER-SAT" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 VIDECI. All rights reserved." "\0"
+            VALUE "OriginalFilename", "SINAGER-SAT.exe" "\0"
+            VALUE "ProductName", "SINAGER-SAT" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -33,7 +33,7 @@ class PuenteService {
 
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
-        'X-API-Key': apiKey,
+        if (apiKey.isNotEmpty) 'X-API-Key': apiKey,
       };
 
   Future<PuenteResponse> enviar(PuenteRequest req) async {

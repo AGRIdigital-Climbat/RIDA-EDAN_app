@@ -5,7 +5,6 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import '../../config/theme.dart';
 import '../../models/ai/asistente_chat_message.dart';
 import '../../providers/asistente_ia_provider.dart';
-import '../../services/ai/asistente_ia_service.dart';
 import '../../services/ai/asistente_voz_service.dart';
 import '../../services/app_logger_ui.dart';
 
@@ -49,50 +48,11 @@ class _AsistenteIABottomSheetState extends State<AsistenteIABottomSheet>
     if (_provider.isActive || _started) return;
     _started = true;
 
-    if (!AsistenteIAService.instance.hasApiKey) {
-      _mostrarDialogoApiKey();
-      return;
-    }
-
+    // Las lecturas de Motor IA no requieren token de autenticación en el cliente,
+    // así que se inicia la conversación directamente sin pedir API key.
     await _provider.init();
     if (!mounted) return;
     await _provider.iniciarConversacion();
-  }
-
-  void _mostrarDialogoApiKey() {
-    final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Configurar token del Motor IA'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: 'Token de autenticacion',
-            border: OutlineInputBorder(),
-          ),
-          obscureText: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final token = controller.text.trim();
-              if (token.isEmpty) return;
-              await AsistenteIAService.instance.setApiKey(token);
-              if (!ctx.mounted) return;
-              Navigator.pop(ctx);
-              _started = false;
-              await _iniciarSiEsNecesario();
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override

@@ -34,11 +34,10 @@ class AsistenteIAService {
   bool get hasApiKey => _apiKey != null && _apiKey!.isNotEmpty;
 
   Map<String, String> _buildHeaders() {
-    final headers = <String, String>{'Content-Type': 'application/json'};
-    if (hasApiKey) {
-      headers['X-API-Key'] = _apiKey!;
-    }
-    return headers;
+    // Las lecturas de Motor IA (chat, búsqueda, voz, health, documentos) se
+    // consumen sin token de autenticación en el cliente. Solo las escrituras
+    // de administración usan Bearer JWT.
+    return {'Content-Type': 'application/json'};
   }
 
   Map<String, dynamic> _buildBody(
@@ -46,20 +45,12 @@ class AsistenteIAService {
     int? grupoId,
     String? termino,
   ) {
-    final tieneGrupo = grupoId != null && grupoId > 0;
-    final body = <String, dynamic>{
+    return <String, dynamic>{
       'pregunta': pregunta,
-      'max_tokens': 700,
+      'limite': 15,
+      'umbral': 0.3,
+      'tipo_id': null,
     };
-    if (tieneGrupo) {
-      body['grupo_id'] = grupoId;
-      if (termino != null && termino.isNotEmpty) {
-        body['termino'] = termino;
-      }
-    } else {
-      body['limite'] = 15;
-    }
-    return body;
   }
 
   Stream<String> chatStream({
@@ -72,7 +63,7 @@ class AsistenteIAService {
     final body = jsonEncode(_buildBody(pregunta, grupoId, termino));
 
     final request =
-        http.Request('POST', Uri.parse('${ApiConfig.ragBaseUrl}/chat'))
+        http.Request('POST', Uri.parse('${ApiConfig.motorIaBaseUrl}/chat'))
           ..headers.addAll(_buildHeaders())
           ..body = body;
 
@@ -138,7 +129,7 @@ class AsistenteIAService {
 
     final response = await http
         .post(
-          Uri.parse('${ApiConfig.ragBaseUrl}/chat'),
+          Uri.parse('${ApiConfig.motorIaBaseUrl}/chat'),
           headers: _buildHeaders(),
           body: body,
         )

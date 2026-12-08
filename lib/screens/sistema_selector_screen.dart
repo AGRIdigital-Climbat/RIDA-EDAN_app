@@ -173,7 +173,7 @@ class _SistemaSelectorScreenState extends State<SistemaSelectorScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Image.asset(
-                              'assets/images/logo_sinager.png',
+                              'assets/images/LOGO_VIDECI_foreground.png',
                               width: 88,
                               height: 88,
                               fit: BoxFit.contain,

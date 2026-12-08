@@ -67,7 +67,7 @@ class _SplashScreenState extends State<SplashScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Image.asset(
-                'assets/images/logo_sinager.png',
+                'assets/images/LOGO_VIDECI_foreground.png',
                 width: 120,
                 height: 120,
               ),

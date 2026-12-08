@@ -253,6 +253,13 @@ class AsistenteIAProvider extends ChangeNotifier {
           },
           onError: (e) {
             debugPrint('[AsistenteIA] Error stream: $e');
+            _huboError = true;
+            _ultimaPreguntaFallida = textoUsuario;
+            _bufferIA = e.toString();
+            _mensajes.add(
+              AsistenteChatMessage(role: 'assistant', content: e.toString()),
+            );
+            if (!completer.isCompleted) completer.complete();
           },
           onDone: () {
             if (!completer.isCompleted) completer.complete();
@@ -265,7 +272,9 @@ class AsistenteIAProvider extends ChangeNotifier {
 
     if (_cancelado) return;
 
-    if (respuestaCompleta.isEmpty) {
+    if (_huboError) {
+      // El error ya se reportó en onError; no duplicar mensaje.
+    } else if (respuestaCompleta.isEmpty) {
       _huboError = true;
       _ultimaPreguntaFallida = textoUsuario;
       const error = 'No se obtuvo respuesta. Toca el ícono para reintentar.';

@@ -91,7 +91,7 @@ flutter_launcher_icons:
   android: true
   ios: true
   remove_alpha_ios: true
-  image_path: "assets/images/logo_sinager.png"
+  image_path: "assets/images/LOGO_VIDECI_foreground.png"
   adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/images/LOGO_VIDECI_foreground.png"
 

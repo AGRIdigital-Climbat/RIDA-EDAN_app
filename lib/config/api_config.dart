@@ -28,17 +28,14 @@ class ApiConfig {
   static String get repositorioEndpoint => '$baseUrl/repositorio';
   static String get firmaDigitalEndpoint => '$baseUrl/firma-digital';
 
-  // MotorIA - Asistente Jurídico (RAG, túnel TryCloudflare).
-  static const String ragBaseUrl =
-      'https://sci-supporting-vienna-skins.trycloudflare.com';
+  // MotorIA - Asistente Jurídico (RAG). Respetan el modo pruebas:
+  //   esPruebas=true  -> api.climbat.net/api/v2/motor-ia
+  //   esPruebas=false -> sinagersat.defensacivil.gob.bo/api/v2/motor-ia
+  static String get motorIaBaseUrl => '$baseUrl/motor-ia';
+  static String get puenteBaseUrl => baseUrl;
   // Clave inyectada en build:
   //   flutter build apk --dart-define=RAG_API_KEY=...
   static const String ragApiKey = String.fromEnvironment('RAG_API_KEY');
-
-  // Puente de IA (EDAN). Comparte el túnel y la clave (`API_AUTH_TOKEN`) con el
-  // RAG de arriba: `/puente` es el proxy genérico, `/chat` hace RAG. El túnel
-  // cambia en cada reinicio del servidor.
-  static const String puenteBaseUrl = ragBaseUrl;
   static const String puenteApiKey = ragApiKey;
   static const int puenteMaxTokens = 4096;
   static const double puenteTemperatura = 0.3;

@@ -2,7 +2,7 @@
 ; Compilar con: ISCC.exe installer\SINAGER-SAT.iss
 
 #define MyAppName "SINAGER-SAT"
-#define MyAppVersion "1.0.1"
+#define MyAppVersion "1.2.0+21"
 #define MyAppPublisher "VIDECI"
 #define MyAppExeName "SINAGER-SAT.exe"
 
