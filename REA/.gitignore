@@ -1,0 +1,49 @@
+# Flutter
+build/
+.dart_tool/
+.packages
+.pub/
+# Flutter/Dart/Pub usually ignore the lock file, but we commit it: para que
+# el clon de macOS (Xcode) resuelva exactamente las versiones de plugins iOS
+# auditadas (permission_handler_apple, image_picker_ios, geolocator_apple...).
+# pubspec.lock
+
+# Android
+android/.gradle/
+android/app/build/
+android/local.properties
+*.iml
+
+# iOS
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Flutter Secure Storage
+*.jks
+*.keystore
+
+# Environment
+.env
+.env.local
+
+# Temporary files
+stderr.txt
+stdout.txt
+
+# JVM / Gradle crash logs
+hs_err_pid*.log
+replay_pid*.log
+
+# Installer output (compiled binaries)
+dist/

@@ -1,0 +1,71 @@
+﻿{
+    "localidades":  [
+                        {
+                            "id_tipo_localidad":  2,
+                            "id_municipio":  70101,
+                            "id_departamento":  7,
+                            "fecha_llenado":  "2026-08-25",
+                            "servicios_basicos":  [
+                                                      {
+                                                          "tipo":  "energia_electrica",
+                                                          "dano_total":  false,
+                                                          "observaciones":  "3 postes en calle principal",
+                                                          "fotografia":  null,
+                                                          "dano_parcial":  true,
+                                                          "coordenada_lon":  -68.1532,
+                                                          "necesidades_inmediatas":  "Postes caidos",
+                                                          "coordenada_lat":  -16.5045,
+                                                          "id_seccion":  "1a035a2b4cd-659d1a8f9c3d1"
+                                                      }
+                                                  ],
+                            "localidad":  "Test API 2026-08-25",
+                            "id_local":  "test-20260825074738",
+                            "id_provincia":  701,
+                            "fecha_evento":  "2026-08-25",
+                            "id_tipo_evento":  5,
+                            "impacto_poblacion":  [
+                                                      {
+                                                          "observaciones":  "Test impacto",
+                                                          "fallecidos":  2,
+                                                          "id_seccion":  "1a035f7g9h2-659d33de4f8i6",
+                                                          "heridos":  5,
+                                                          "rango":  "NiÃ±o (a) 0-5 aÃ±os",
+                                                          "desaparecidos":  0
+                                                      }
+                                                  ],
+                            "proteccion":  [
+                                               {
+                                                   "hombres":  12,
+                                                   "observaciones":  "Requieren medicamentos",
+                                                   "id_grupo_vulnerable_catalogo":  1,
+                                                   "reposicion_documentos":  false,
+                                                   "grupo":  {
+                                                                 "nombre":  "Adultos mayores",
+                                                                 "codigo":  "adultos_mayores",
+                                                                 "id":  1,
+                                                                 "orden":  5
+                                                             },
+                                                   "apoyo_psicologico":  true,
+                                                   "total":  27,
+                                                   "mujeres":  15,
+                                                   "id_seccion":  "1a0367eo5p6-659den5o6p7q8"
+                                               }
+                                           ],
+                            "danos_pecuarios":  [
+                                                    {
+                                                        "animales_afectados":  25,
+                                                        "raza":  "Holstein",
+                                                        "fotografia":  null,
+                                                        "especie":  "Bovino",
+                                                        "coordenada_lon":  -68.1,
+                                                        "animales_muertos":  3,
+                                                        "necesidades_inmediatas":  "Vacunas",
+                                                        "coordenada_lat":  -16.5,
+                                                        "id_especie":  1,
+                                                        "id_seccion":  "1a035e6f8g1-659d2ecd3e7h5"
+                                                    }
+                                                ],
+                            "hora_evento":  "14:30:00"
+                        }
+                    ]
+}

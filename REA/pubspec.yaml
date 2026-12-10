@@ -1,0 +1,101 @@
+name: rea
+description: "Sistema de Reporte de Eventos Adversos - VIDECI"
+publish_to: 'none'
+version: 1.2.3+24
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  
+  # State Management
+  provider: ^6.1.0
+  
+  # HTTP
+  http: ^1.2.0
+  http_parser: ^4.0.0
+  
+  # Storage
+  shared_preferences: ^2.2.0
+  flutter_secure_storage: ^10.0.0
+  sqflite: ^2.3.0
+  sqflite_common_ffi: ^2.3.6
+  path: ^1.8.0
+
+  # Connectivity
+  connectivity_plus: ^6.0.0
+  
+  # UI
+  google_fonts: ^6.1.0
+  flutter_svg: ^2.0.0
+  shimmer: ^3.0.0
+  flutter_staggered_animations: ^1.1.0
+  
+  # Forms
+  intl: ^0.20.2
+  
+  # Location
+  geolocator: ^14.0.0
+  geocoding: ^5.0.0
+  
+  # Maps
+  flutter_map: ^8.0.0
+  latlong2: ^0.9.1
+  flutter_map_marker_cluster: ^8.2.2
+  
+  # URL Launcher
+  url_launcher: ^6.2.0
+  
+  # File System
+  path_provider: ^2.1.6
+  
+  # Identity / crypto
+  uuid: ^4.4.2
+  crypto: ^3.0.6
+  
+  # Camera/Images
+  image_picker: ^1.1.0
+  flutter_image_compress: ^2.4.0
+  
+  # Permissions
+  permission_handler: ^12.0.0
+  device_info_plus: ^13.0.0
+
+  # Open files (PDFs)
+  open_filex: ^4.6.0
+
+  # File Picker
+  file_picker: ^12.0.0
+
+  # Voice Assistant (Asistente IA)
+  flutter_tts: ^4.2.0
+  speech_to_text: ^7.0.0
+  
+  # Markdown rendering
+  flutter_markdown: ^0.7.7+1
+  share_plus: ^13.3.1
+  sqflite_common: ^2.5.14
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.0
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/images/LOGO_VIDECI_foreground.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/images/LOGO_VIDECI_foreground.png"
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/

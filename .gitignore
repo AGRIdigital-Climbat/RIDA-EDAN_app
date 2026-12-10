@@ -1,49 +1,16 @@
-# Flutter
-build/
-.dart_tool/
-.packages
-.pub/
-# Flutter/Dart/Pub usually ignore the lock file, but we commit it: para que
-# el clon de macOS (Xcode) resuelva exactamente las versiones de plugins iOS
-# auditadas (permission_handler_apple, image_picker_ios, geolocator_apple...).
-# pubspec.lock
-
-# Android
-android/.gradle/
-android/app/build/
-android/local.properties
-*.iml
-
-# iOS
-ios/Pods/
-ios/.symlinks/
-ios/Flutter/Flutter.framework
-ios/Flutter/Flutter.podspec
-
-# IDE
-.idea/
+﻿# Ã¢?"Ã¢?" Herramientas locales / IDE Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"
+.opencode/
 .vscode/
-*.swp
+*.ps1.bak
 
-# OS
-.DS_Store
+# Ã¢?"Ã¢?" Node (EDAN-Tutor) Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"
+node_modules/
+
+# Ã¢?"Ã¢?" Artefactos de builds sueltos Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"Ã¢?"
+dist_test/
+*.log
 Thumbs.db
+desktop.ini
 
-# Flutter Secure Storage
-*.jks
-*.keystore
-
-# Environment
-.env
-.env.local
-
-# Temporary files
-stderr.txt
-stdout.txt
-
-# JVM / Gradle crash logs
-hs_err_pid*.log
-replay_pid*.log
-
-# Installer output (compiled binaries)
-dist/
+# -- Binarios de instalador (artefactos, no fuente) --
+REA/dist/

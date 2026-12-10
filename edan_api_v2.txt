@@ -1,0 +1,708 @@
+﻿import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+
+import '../../config/api_config.dart';
+import '../api_service.dart';
+import '../sync_debug_collector.dart';
+import '../sync_debug_config.dart';
+
+/// Detalle de un conflicto 409 devuelto por el servidor.
+///
+/// El spec vivo (PLAN Â§19.4) devuelve `detail` como objeto con la versiÃ³n del
+/// servidor, la versiÃ³n enviada por el cliente y el registro completo del
+/// servidor.
+class EdanApiConflict implements Exception {
+  final int statusCode;
+  final int versionServidor;
+  final int versionCliente;
+  final Map<String, dynamic> registroServidor;
+  final String message;
+
+  const EdanApiConflict({
+    required this.statusCode,
+    required this.versionServidor,
+    required this.versionCliente,
+    required this.registroServidor,
+    this.message = 'Conflicto de versiones',
+  });
+
+  @override
+  String toString() =>
+      'EdanApiConflict($statusCode): server v$versionServidor vs client v$versionCliente';
+}
+
+/// Error genÃ©rico de la API v2 (400, 403, 404, 422, 5xx, red).
+class EdanApiError implements Exception {
+  final int? statusCode;
+  final String detail;
+  final dynamic rawBody;
+
+  const EdanApiError({
+    this.statusCode,
+    required this.detail,
+    this.rawBody,
+  });
+
+  @override
+  String toString() => 'EdanApiError($statusCode): $detail';
+}
+
+/// Resultado desempaquetado del envelope `{success, message, data, total}`.
+class EdanApiResult<T> {
+  final bool success;
+  final String? message;
+  final T? data;
+  final int? total;
+  final int statusCode;
+  final Map<String, dynamic> rawBody;
+
+  const EdanApiResult({
+    required this.success,
+    this.message,
+    this.data,
+    this.total,
+    required this.statusCode,
+    required this.rawBody,
+  });
+
+  bool get ok => success && statusCode >= 200 && statusCode < 300;
+}
+
+/// Cliente de las 21 operaciones nuevas de `/api/v2/edan/*`.
+///
+/// No maneja estado local; solo traduce llamadas HTTP al envelope v2 y a
+/// excepciones tipadas. El motor de sync (`EdanSyncEngineV2`) es el Ãºnico
+/// que debe usar esta clase.
+class EdanApiV2 {
+  EdanApiV2({
+    http.Client? httpClient,
+    this.baseUrl = ApiConfig.edanEndpoint,
+  }) : _client = httpClient ?? http.Client();
+
+  final http.Client _client;
+  final String baseUrl;
+
+  // â”€â”€ Headers â”€â”€
+
+  Map<String, String> get _headers {
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    final token = ApiService.instance.token;
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    return headers;
+  }
+
+  // â”€â”€ Cabecera / formularios â”€â”€
+
+  /// `POST /formularios`
+  Future<EdanApiResult<Map<String, dynamic>>> crearFormulario(
+      Map<String, dynamic> payload) async {
+    final res = await _post('$baseUrl/formularios', payload);
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  /// `PUT /formularios/{uuid}` (requiere `version` en [payload]).
+  Future<EdanApiResult<Map<String, dynamic>>> actualizarFormulario(
+    String uuid,
+    Map<String, dynamic> payload,
+  ) async {
+    final res = await _put('$baseUrl/formularios/$uuid', payload);
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  /// `GET /formularios/{uuid}` (o `?id=<id>` si [useId] es true).
+  Future<EdanApiResult<Map<String, dynamic>>> obtenerFormulario(
+    String uuidOrId, {
+    bool useId = false,
+  }) async {
+    final path = useId
+        ? '$baseUrl/formularios?id=$uuidOrId'
+        : '$baseUrl/formularios/$uuidOrId';
+    final res = await _get(path);
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  /// `GET /formularios`
+  Future<EdanApiResult<List<Map<String, dynamic>>>> listarFormularios({
+    int skip = 0,
+    int limit = 100,
+    bool todos = false,
+    int? idDepartamento,
+    int? idProvincia,
+    int? idMunicipio,
+    String? localidad,
+  }) async {
+    final query = <String, String>{
+      'skip': '$skip',
+      'limit': '$limit',
+      'todos': '$todos',
+    };
+    if (idDepartamento != null) query['id_departamento'] = '$idDepartamento';
+    if (idProvincia != null) query['id_provincia'] = '$idProvincia';
+    if (idMunicipio != null) query['id_municipio'] = '$idMunicipio';
+    if (localidad != null && localidad.isNotEmpty) {
+      query['localidad'] = localidad;
+    }
+    final uri = Uri.parse('$baseUrl/formularios').replace(queryParameters: query);
+    final res = await _get(uri.toString());
+    return _unpackList<Map<String, dynamic>>(res, (e) => e as Map<String, dynamic>);
+  }
+
+  /// `DELETE /formularios/{uuid}`
+  Future<EdanApiResult<void>> eliminarFormulario(String uuid) async {
+    final res = await _delete('$baseUrl/formularios/$uuid');
+    return _unpackVoid(res);
+  }
+
+  // â”€â”€ Formulario completo (todo-en-uno) â”€â”€
+
+  /// `POST /formularios/completo` â€” guarda cabecera + 14 `imp_*` + las 14
+  /// secciones + `viviendas[]` en **un solo request**.
+  ///
+  /// Contrato (PLAN_APIS_V2_EDAN Â§20.1):
+  /// * Upsert idempotente por `uuid_edan_localidad`; **sin `version`**.
+  /// * **No borra**: las filas ausentes del payload se conservan en el
+  ///   servidor. Los borrados van por `eliminarSeccion`/`eliminarVivienda`.
+  /// * Las 14 `imp_*` son **obligatorias** (faltante â†’ 400).
+  /// * `grup_*` **no se envÃ­an** (el servidor los deriva).
+  /// * Regla flagâ†”fila: flag `true` exige filas (enviadas o existentes) o
+  ///   el servidor responde **400 atÃ³mico**; filas existentes fuerzan el
+  ///   flag a `true`.
+  Future<EdanApiResult<Map<String, dynamic>>> crearFormularioCompleto(
+      Map<String, dynamic> payload) async {
+    final res = await _post('$baseUrl/formularios/completo', payload);
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  /// `GET /formularios/{uuid o id}/completo[?comprimido=true]` â€” documento
+  /// anidado: cabecera (14 `imp_*`) + nodo `grupos` (9 `grup_*`) + las 14
+  /// secciones + `fotos[]` (solo activas) + `danos_vivienda.viviendas[]`.
+  ///
+  /// `comprimido=true` omite las secciones sin filas (Ãºtil para refrescar
+  /// badges sin descargar el documento entero).
+  Future<EdanApiResult<Map<String, dynamic>>> obtenerFormularioCompleto(
+    String uuidOrId, {
+    bool useId = false,
+    bool comprimido = false,
+  }) async {
+    final path = useId
+        ? '$baseUrl/formularios/completo?id=$uuidOrId'
+        : '$baseUrl/formularios/$uuidOrId/completo';
+    final uri = Uri.parse(path).replace(queryParameters: {
+      if (comprimido) 'comprimido': 'true',
+    });
+    final res = await _get(uri.toString());
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  // â”€â”€ Secciones â”€â”€
+
+  String _seccionBase(String uuidLocalidad, String tipo) =>
+      '$baseUrl/formularios/$uuidLocalidad/secciones/$tipo';
+
+  /// `POST /{uuid_loc}/secciones/{tipo}` (upsert por `uuid_registro`).
+  /// [payload] puede ser un mapa o una lista de mapas.
+  Future<EdanApiResult<Map<String, dynamic>>> upsertSeccion(
+    String uuidLocalidad,
+    String tipo,
+    dynamic payload,
+  ) async {
+    final res = await _post(_seccionBase(uuidLocalidad, tipo), payload);
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  /// `PUT /{uuid_loc}/secciones/{tipo}/{uuid_fila}`
+  Future<EdanApiResult<Map<String, dynamic>>> actualizarSeccion(
+    String uuidLocalidad,
+    String tipo,
+    String uuidFila,
+    Map<String, dynamic> payload,
+  ) async {
+    final res = await _put(
+      '${_seccionBase(uuidLocalidad, tipo)}/$uuidFila',
+      payload,
+    );
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  /// `GET /{uuid_loc}/secciones/{tipo}` o `/{uuid_fila}`.
+  Future<EdanApiResult<List<Map<String, dynamic>>>> obtenerSeccion(
+    String uuidLocalidad,
+    String tipo, {
+    String? uuidFila,
+  }) async {
+    final path = uuidFila == null
+        ? _seccionBase(uuidLocalidad, tipo)
+        : '${_seccionBase(uuidLocalidad, tipo)}/$uuidFila';
+    final res = await _get(path);
+    return _unpackList<Map<String, dynamic>>(res, (e) => e as Map<String, dynamic>);
+  }
+
+  /// `DELETE /{uuid_loc}/secciones/{tipo}/{uuid_fila}` (solo 1:N).
+  Future<EdanApiResult<void>> eliminarSeccion(
+    String uuidLocalidad,
+    String tipo,
+    String uuidFila,
+  ) async {
+    final res = await _delete(
+      '${_seccionBase(uuidLocalidad, tipo)}/$uuidFila',
+    );
+    return _unpackVoid(res);
+  }
+
+  // â”€â”€ Viviendas â”€â”€
+
+  String _viviendaBase(String uuidLocalidad, String uuidDanoVivienda) =>
+      '$baseUrl/formularios/$uuidLocalidad/secciones/danos-vivienda/$uuidDanoVivienda/viviendas';
+
+  /// `POST â€¦/viviendas`
+  Future<EdanApiResult<Map<String, dynamic>>> crearVivienda(
+    String uuidLocalidad,
+    String uuidDanoVivienda,
+    Map<String, dynamic> payload,
+  ) async {
+    final res = await _post(_viviendaBase(uuidLocalidad, uuidDanoVivienda), payload);
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  /// `PUT â€¦/viviendas/{uuid_v}`
+  Future<EdanApiResult<Map<String, dynamic>>> actualizarVivienda(
+    String uuidLocalidad,
+    String uuidDanoVivienda,
+    String uuidVivienda,
+    Map<String, dynamic> payload,
+  ) async {
+    final res = await _put(
+      '${_viviendaBase(uuidLocalidad, uuidDanoVivienda)}/$uuidVivienda',
+      payload,
+    );
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  /// `GET â€¦/viviendas[/{uuid_v}]`
+  Future<EdanApiResult<List<Map<String, dynamic>>>> obtenerViviendas(
+    String uuidLocalidad,
+    String uuidDanoVivienda, {
+    String? uuidVivienda,
+  }) async {
+    final path = uuidVivienda == null
+        ? _viviendaBase(uuidLocalidad, uuidDanoVivienda)
+        : '${_viviendaBase(uuidLocalidad, uuidDanoVivienda)}/$uuidVivienda';
+    final res = await _get(path);
+    return _unpackList<Map<String, dynamic>>(res, (e) => e as Map<String, dynamic>);
+  }
+
+  /// `DELETE â€¦/viviendas/{uuid_v}`
+  Future<EdanApiResult<void>> eliminarVivienda(
+    String uuidLocalidad,
+    String uuidDanoVivienda,
+    String uuidVivienda,
+  ) async {
+    final res = await _delete(
+      '${_viviendaBase(uuidLocalidad, uuidDanoVivienda)}/$uuidVivienda',
+    );
+    return _unpackVoid(res);
+  }
+
+  // â”€â”€ Fotos â”€â”€
+
+  /// `POST /fotografias` multipart.
+  Future<EdanApiResult<Map<String, dynamic>>> subirFotografia({
+    required String uuidFotografia,
+    required String tipoEntidad,
+    required String uuidRegistro,
+    required File archivo,
+    String? sha256,
+  }) async {
+    final url = '$baseUrl/fotografias';
+    final request = http.MultipartRequest('POST', Uri.parse(url))
+      ..headers['Authorization'] = _headers['Authorization'] ?? ''
+      ..fields['uuid_fotografia'] = uuidFotografia
+      ..fields['tipo_entidad'] = tipoEntidad
+      ..fields['uuid_registro'] = uuidRegistro;
+    if (sha256 != null && sha256.isNotEmpty) {
+      request.fields['sha256'] = sha256;
+    }
+    request.files.add(await http.MultipartFile.fromPath(
+      'archivo',
+      archivo.path,
+      contentType: _mediaType(archivo.path),
+    ));
+
+    final res = await _instrumentedMultipart(
+      url,
+      'uuid_fotografia=$uuidFotografia Â· tipo_entidad=$tipoEntidad Â· '
+      'uuid_registro=$uuidRegistro Â· archivo=${archivo.path}'
+      '${sha256 != null && sha256.isNotEmpty ? ' Â· sha256=$sha256' : ''}',
+      [archivo.path],
+      () async {
+        final streamed = await _client.send(request);
+        return http.Response.fromStream(streamed);
+      },
+    );
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  /// `GET /fotografias/{uuid}`
+  Future<EdanApiResult<Map<String, dynamic>>> obtenerFotografia(String uuid) async {
+    final res = await _get('$baseUrl/fotografias/$uuid');
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  /// `DELETE /fotografias/{uuid}` (borrado lÃ³gico server-side).
+  Future<EdanApiResult<void>> eliminarFotografia(String uuid) async {
+    final res = await _delete('$baseUrl/fotografias/$uuid');
+    return _unpackVoid(res);
+  }
+
+  /// `GET /upload/descargar/{path}` â€” descarga los BYTES de una imagen ya
+  /// registrada en el servidor. Se usa en la recuperaciÃ³n de un dispositivo
+  /// nuevo: el trae los metadatos de la foto por el pull y aquÃ­ se bajan los
+  /// archivos para que queden disponibles offline (`ruta_local`). Devuelve los
+  /// bytes o `null` si la descarga falla (404/5xx/red agotada).
+  Future<List<int>?> descargarImagen(String rutaServidor) async {
+    if (rutaServidor.isEmpty) return null;
+    final encoded = Uri.encodeFull(rutaServidor);
+    final url = '${ApiConfig.baseUrl}/upload/descargar/$encoded';
+    try {
+      final res = await _get(url);
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return res.bodyBytes;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // â”€â”€ Sync â”€â”€
+
+  /// `GET /sync/pull?desde=<ISO>&limit=<n>`
+  Future<EdanApiResult<Map<String, dynamic>>> pull({
+    String? desde,
+    int? limit,
+  }) async {
+    final query = <String, String>{};
+    if (desde != null && desde.isNotEmpty) query['desde'] = desde;
+    if (limit != null) query['limit'] = '$limit';
+    final uri = Uri.parse('$baseUrl/sync/pull').replace(queryParameters: query);
+    final res = await _get(uri.toString());
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  /// `POST /sync/push` (lote â‰¤200 Ã­tems).
+  Future<EdanApiResult<Map<String, dynamic>>> push(
+      Map<String, dynamic> payload) async {
+    final res = await _post('$baseUrl/sync/push', payload);
+    return _unpack<Map<String, dynamic>>(res, (d) => d ?? {});
+  }
+
+  /// `POST /sync/ack` {id_dispositivo, watermark}
+  Future<EdanApiResult<void>> ack({
+    required String idDispositivo,
+    required String watermark,
+  }) async {
+    final res = await _post('$baseUrl/sync/ack', {
+      'id_dispositivo': idDispositivo,
+      'watermark': watermark,
+    });
+    return _unpackVoid(res);
+  }
+
+  // â”€â”€ HTTP helpers â”€â”€
+
+  Future<http.Response> _get(String url) => _instrumented(
+        'GET',
+        url,
+        null,
+        () => _retry(() => _client.get(
+              Uri.parse(url),
+              headers: _headers,
+            )),
+      );
+
+  Future<http.Response> _post(String url, dynamic body) => _instrumented(
+        'POST',
+        url,
+        body,
+        () => _retry(() => _client.post(
+              Uri.parse(url),
+              headers: _headers,
+              body: jsonEncode(body),
+            )),
+      );
+
+  Future<http.Response> _put(String url, dynamic body) => _instrumented(
+        'PUT',
+        url,
+        body,
+        () => _retry(() => _client.put(
+              Uri.parse(url),
+              headers: _headers,
+              body: jsonEncode(body),
+            )),
+      );
+
+  Future<http.Response> _delete(String url) => _instrumented(
+        'DELETE',
+        url,
+        null,
+        () => _retry(() => _client.delete(
+              Uri.parse(url),
+              headers: _headers,
+            )),
+      );
+
+  /// Envuelve una llamada HTTP y la reporta a [SyncDebugCollector] cuando
+  /// [kSyncDebugMode] estÃ¡ activo. **No altera** el resultado ni los errores:
+  /// re-lanza tal cual. Cubre toda la superficie V2 (formularios, secciones,
+  /// viviendas, fotos JSON, sync pull/push/ack), porque todas pasan por aquÃ­.
+  Future<http.Response> _instrumented(
+    String metodo,
+    String url,
+    dynamic body,
+    Future<http.Response> Function() ejecutar,
+  ) async {
+    if (!kSyncDebugMode) return ejecutar();
+    final sw = Stopwatch()..start();
+    try {
+      final res = await ejecutar();
+      sw.stop();
+      SyncDebugCollector.instance.add(SyncApiEntry(
+        fase: SyncDebugCollector.instance.currentPhase,
+        metodo: metodo,
+        endpoint: _endpointCorto(metodo, url),
+        requestBody: _cuerpoDebug(body),
+        responseBody: _respuestaDebug(res),
+        statusCode: res.statusCode,
+        duracion: sw.elapsed,
+      ));
+      return res;
+    } catch (e) {
+      sw.stop();
+      SyncDebugCollector.instance.add(SyncApiEntry(
+        fase: SyncDebugCollector.instance.currentPhase,
+        metodo: metodo,
+        endpoint: _endpointCorto(metodo, url),
+        requestBody: _cuerpoDebug(body),
+        error: e.toString(),
+        duracion: sw.elapsed,
+      ));
+      rethrow;
+    }
+  }
+
+  /// Variante multipart (fotos): reporta los campos y el archivo en
+  /// [SyncApiEntry.requestBodyRaw]. No altera el resultado ni los errores.
+  Future<http.Response> _instrumentedMultipart(
+    String url,
+    String resumenCampos,
+    List<String> fotos,
+    Future<http.Response> Function() ejecutar,
+  ) async {
+    if (!kSyncDebugMode) return ejecutar();
+    final sw = Stopwatch()..start();
+    try {
+      final res = await ejecutar();
+      sw.stop();
+      SyncDebugCollector.instance.add(SyncApiEntry(
+        fase: SyncDebugCollector.instance.currentPhase,
+        metodo: 'POST',
+        endpoint: '${_endpointCorto('POST', url)} (multipart)',
+        requestBodyRaw: resumenCampos,
+        responseBody: _respuestaDebug(res),
+        statusCode: res.statusCode,
+        fotos: fotos,
+        duracion: sw.elapsed,
+      ));
+      return res;
+    } catch (e) {
+      sw.stop();
+      SyncDebugCollector.instance.add(SyncApiEntry(
+        fase: SyncDebugCollector.instance.currentPhase,
+        metodo: 'POST',
+        endpoint: '${_endpointCorto('POST', url)} (multipart)',
+        requestBodyRaw: resumenCampos,
+        fotos: fotos,
+        error: e.toString(),
+        duracion: sw.elapsed,
+      ));
+      rethrow;
+    }
+  }
+
+  /// Ruta legible (sin host) para el panel de depuraciÃ³n.
+  String _endpointCorto(String metodo, String url) {
+    var path = url;
+    if (url.startsWith(baseUrl)) path = url.substring(baseUrl.length);
+    return '$metodo /api/v2/edan$path';
+  }
+
+  Map<String, dynamic>? _cuerpoDebug(dynamic body) {
+    if (body is Map<String, dynamic>) return body;
+    if (body is Map) return Map<String, dynamic>.from(body);
+    return null;
+  }
+
+  /// Decodifica el body de respuesta para el panel (tolera no-JSON y vacÃ­o).
+  Map<String, dynamic>? _respuestaDebug(http.Response res) {
+    if (res.body.isEmpty) return null;
+    try {
+      final d = jsonDecode(res.body);
+      if (d is Map<String, dynamic>) return d;
+      if (d is Map) return Map<String, dynamic>.from(d);
+      return {'_': d};
+    } catch (_) {
+      final b = res.body;
+      return {'_raw': b.length > 4000 ? b.substring(0, 4000) : b};
+    }
+  }
+
+  Future<http.Response> _retry(Future<http.Response> Function() fn,
+      {int maxRetries = 2}) async {
+    http.Response? last;
+    for (int i = 0; i <= maxRetries; i++) {
+      try {
+        last = await fn();
+        if (!{502, 503, 504}.contains(last.statusCode)) return last;
+      } on SocketException {
+        if (i == maxRetries) rethrow;
+      } on http.ClientException {
+        if (i == maxRetries) rethrow;
+      } on TimeoutException {
+        if (i == maxRetries) rethrow;
+      }
+      await Future.delayed(Duration(milliseconds: 500 * (i + 1)));
+    }
+    return last!;
+  }
+
+  // â”€â”€ Envelope y errores â”€â”€
+
+  EdanApiResult<void> _unpackVoid(http.Response response) {
+    final result = _unpack<Object?>(response, (_) => null);
+    return EdanApiResult<void>(
+      success: result.success,
+      message: result.message,
+      data: null,
+      total: result.total,
+      statusCode: result.statusCode,
+      rawBody: result.rawBody,
+    );
+  }
+
+  EdanApiResult<T> _unpack<T>(
+    http.Response response,
+    T Function(dynamic data) mapper,
+  ) {
+    final body = _decode(response);
+    final envelope = body is Map<String, dynamic> ? body : <String, dynamic>{};
+    final result = EdanApiResult<T>(
+      success: envelope['success'] as bool? ?? response.statusCode < 300,
+      message: envelope['message'] as String?,
+      data: mapper(envelope['data']),
+      total: envelope['total'] as int?,
+      statusCode: response.statusCode,
+      rawBody: envelope,
+    );
+
+    if (response.statusCode == 409) {
+      final detail = envelope['detail'];
+      if (detail is Map<String, dynamic>) {
+        throw EdanApiConflict(
+          statusCode: response.statusCode,
+          versionServidor: (detail['version_servidor'] as num?)?.toInt() ?? 0,
+          versionCliente: (detail['version_cliente'] as num?)?.toInt() ?? 0,
+          registroServidor:
+              (detail['registro_servidor'] as Map<String, dynamic>?) ?? {},
+          message: detail['message'] as String? ?? 'Conflicto de versiones',
+        );
+      }
+    }
+
+    if (!result.ok) {
+      final detail = envelope['detail'];
+      throw EdanApiError(
+        statusCode: response.statusCode,
+        detail: detail is String
+            ? detail
+            : detail is Map
+                ? jsonEncode(detail)
+                : 'Error ${response.statusCode}',
+        rawBody: envelope,
+      );
+    }
+
+    return result;
+  }
+
+  EdanApiResult<List<T>> _unpackList<T>(
+    http.Response response,
+    T Function(dynamic) mapper,
+  ) {
+    final body = _decode(response);
+    final envelope = body is Map<String, dynamic> ? body : <String, dynamic>{};
+    final rawData = envelope['data'];
+    final list = rawData is List ? rawData : <dynamic>[];
+    final mapped = list.map(mapper).toList();
+    final result = EdanApiResult<List<T>>(
+      success: envelope['success'] as bool? ?? response.statusCode < 300,
+      message: envelope['message'] as String?,
+      data: mapped,
+      total: envelope['total'] as int? ?? mapped.length,
+      statusCode: response.statusCode,
+      rawBody: envelope,
+    );
+
+    if (!result.ok) {
+      final detail = envelope['detail'];
+      throw EdanApiError(
+        statusCode: response.statusCode,
+        detail: detail is String
+            ? detail
+            : detail is Map
+                ? jsonEncode(detail)
+                : 'Error ${response.statusCode}',
+        rawBody: envelope,
+      );
+    }
+    return result;
+  }
+
+  dynamic _decode(http.Response response) {
+    if (response.body.isEmpty) return <String, dynamic>{};
+    try {
+      return jsonDecode(response.body);
+    } catch (_) {
+      throw EdanApiError(
+        statusCode: response.statusCode,
+        detail: 'Respuesta no es JSON vÃ¡lido',
+        rawBody: response.body,
+      );
+    }
+  }
+
+  MediaType _mediaType(String path) {
+    final ext = path.split('.').lastOrNull?.toLowerCase() ?? 'jpg';
+    switch (ext) {
+      case 'png':
+        return MediaType('image', 'png');
+      case 'gif':
+        return MediaType('image', 'gif');
+      case 'webp':
+        return MediaType('image', 'webp');
+      case 'jpg':
+      case 'jpeg':
+      default:
+        return MediaType('image', 'jpeg');
+    }
+  }
+}

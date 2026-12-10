@@ -1,0 +1,14 @@
+﻿{
+    "success":  true,
+    "message":  "EDAN localidades sincronizadas correctamente",
+    "data":  [
+                 {
+                     "id_local":  "test-20260825010500",
+                     "id_edan_localidad":  null,
+                     "sincronizado":  false,
+                     "aplicado":  false,
+                     "error":  "Error al procesar la solicitud"
+                 }
+             ],
+    "total":  null
+}
