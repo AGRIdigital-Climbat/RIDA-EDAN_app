@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -37,10 +37,12 @@ Future<NuevaFamiliaDatos?> mostrarNuevaFamilia(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    backgroundColor: PaletteScope.of(context).background,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (_) => _SheetNuevaFamilia(idEdanLocalidad: idEdanLocalidad),
+    builder: (_) =>
+        envolverRida(_SheetNuevaFamilia(idEdanLocalidad: idEdanLocalidad)),
   );
 }
 

@@ -25,6 +25,10 @@ class RidaEntry extends StatefulWidget {
 class _RidaEntryState extends State<RidaEntry> {
   final ShellProvider _shell = ShellProvider();
 
+  /// Refresca el listado RIDA cuando termina una sincronización manual.
+  Future<void> _refrescarTrasSincronizar() =>
+      RidaProvider.instance.autoRefrescar(force: true);
+
   /// Evita disparar más de una redirección al selector de sistema.
   bool _redirigido = false;
 
@@ -36,6 +40,7 @@ class _RidaEntryState extends State<RidaEntry> {
     // cuando la sesión compartida de AppREA sigue activa.
     RidaAuthProvider.instance.prepararEntrada();
     RidaAuthProvider.instance.addListener(_alCambiarEstadoSesion);
+    RidaSyncProvider.instance.alTerminar = _refrescarTrasSincronizar;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await RidaConnectivityProvider.instance.inicializar();
       await RidaSyncProvider.instance.inicializar();
@@ -60,6 +65,9 @@ class _RidaEntryState extends State<RidaEntry> {
 
   @override
   void dispose() {
+    if (RidaSyncProvider.instance.alTerminar == _refrescarTrasSincronizar) {
+      RidaSyncProvider.instance.alTerminar = null;
+    }
     RidaAuthProvider.instance.removeListener(_alCambiarEstadoSesion);
     _shell.dispose();
     super.dispose();
@@ -113,15 +121,11 @@ class _RidaRouter extends StatelessWidget {
 
     switch (estado) {
       case EstadoSesion.inicializando:
-        return const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        );
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
       case EstadoSesion.sinSesion:
         // La navegación al selector la decide `_RidaEntryState` escuchando al
         // provider (estado real, no el de un build anterior).
-        return const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        );
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
       case EstadoSesion.descargando:
         return const DescargaScreen();
       case EstadoSesion.autenticado:

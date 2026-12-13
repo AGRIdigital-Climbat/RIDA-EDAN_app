@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../widgets/volver_al_menu.dart';
@@ -9,11 +9,14 @@ import '../providers/rida_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/base.dart';
 import '../widgets/tarjetas.dart';
-import 'evento_detail_screen.dart';
+import 'empadronamiento_screen.dart';
 
-/// Tab RIDA: lista de EDAN aprobados.
+/// Tab RIDA: **cola de EDAN aprobados por habilitar**.
 ///
-/// Filtro por defecto **Por habilitar**: es la cola de trabajo real del rol 6.
+/// Es la tarea pendiente del rol 6: el filtro por defecto es «Por habilitar» y
+/// se refresca cada vez que se entra a la pestaña. Los RIDA que ya se pueden
+/// empadronar viven en la pestaña principal («RIDAs»). El filtro segmentado
+/// queda disponible para revisar también los habilitados o todos.
 /// Cada tarjeta es un solo destino, y el destino depende del estado del EDAN.
 class RidaTab extends StatelessWidget {
   const RidaTab({super.key});
@@ -30,7 +33,22 @@ class RidaTab extends StatelessWidget {
       backgroundColor: PaletteScope.of(context).background,
       appBar: AppBar(
         leading: menuLeadingEnEscritorio(),
-        title: const Text('RIDA'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('RIDA', style: TextStyle(fontSize: 17)),
+            Text(
+              rida.filtro == FiltroEdan.porHabilitar
+                  ? 'EDAN por habilitar'
+                  : 'EDAN aprobados',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w400,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             onPressed: rida.refrescando ? null : () => rida.refrescar(),
@@ -169,12 +187,7 @@ class RidaTab extends StatelessWidget {
   ) async {
     final id = edan.idEventoRida;
     if (edan.ridaHabilitado && id != null) {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (_) => _HojaDetalleEvento(idEventoRida: id),
-      );
+      await abrirEmpadronamiento(context, id);
       return;
     }
     if (edan.puedeHabilitar) {
@@ -230,46 +243,10 @@ class RidaTab extends StatelessWidget {
       if (!context.mounted) return;
 
       mostrarAviso(context, 'RIDA habilitado correctamente.');
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (_) => _HojaDetalleEvento(idEventoRida: evento.idEventoRida),
-      );
+      await abrirEmpadronamiento(context, evento.idEventoRida);
     } on RidaApiException catch (e) {
       if (!context.mounted) return;
       mostrarAviso(context, e.message, esError: true);
     }
-  }
-}
-
-/// Muestra el detalle del evento RIDA en una hoja emergente.
-Future<void> mostrarDetalleEvento(BuildContext context, int idEventoRida) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => _HojaDetalleEvento(idEventoRida: idEventoRida),
-  );
-}
-
-/// Hoja emergente con el detalle del evento RIDA.
-class _HojaDetalleEvento extends StatelessWidget {
-  const _HojaDetalleEvento({required this.idEventoRida});
-
-  final int idEventoRida;
-
-  @override
-  Widget build(BuildContext context) {
-    final alto = MediaQuery.sizeOf(context).height * 0.9;
-    return Container(
-      height: alto,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: EventoDetailScreen(idEventoRida: idEventoRida),
-    );
   }
 }

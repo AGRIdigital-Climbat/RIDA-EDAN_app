@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../config/theme.dart';
 import 'custom_button.dart';
@@ -8,6 +8,19 @@ import 'custom_text_field.dart';
 /// La app se usa con una mano y al sol, así que los controles
 /// principales se dimensionan a 56 px.
 const double kAlturaBoton = 56;
+
+/// Envuelve una pantalla u hoja emergente con la identidad visual de RIDA.
+///
+/// Las rutas y hojas de RIDA se abren sobre el `Navigator` raíz, por encima del
+/// `PaletteScope` y el `Theme` que define `RidaEntry`. Sin este envoltorio
+/// heredaban la paleta naranja de EDAN: `PaletteScope.of` cae en `Palettes.edan`
+/// cuando no encuentra un scope. Se usa en cada `builder:` de ruta y de hoja.
+Widget envolverRida(Widget child) {
+  return PaletteScope(
+    palette: Palettes.rida,
+    child: Theme(data: AppTheme.buildTheme(Palettes.rida), child: child),
+  );
+}
 
 /// Acción principal de una pantalla.
 ///
@@ -370,15 +383,16 @@ class BannerSinConexion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletteScope.of(context);
     return Material(
-      color: AppColors.pending.withValues(alpha: 0.12),
+      color: paleta.primary.withValues(alpha: 0.12),
       child: SafeArea(
         bottom: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Row(
             children: [
-              const Icon(Icons.cloud_off, size: 18, color: AppColors.pending),
+              Icon(Icons.cloud_off, size: 18, color: paleta.primary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -642,35 +656,37 @@ Future<bool> confirmarAccion(
 }) async {
   final resultado = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Row(
-        children: [
-          Icon(
-            icono,
-            color: destructivo ? AppColors.error : AppColors.textPrimary,
+    builder: (ctx) => envolverRida(
+      AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            Icon(
+              icono,
+              color: destructivo ? AppColors.error : AppColors.textPrimary,
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(titulo)),
+          ],
+        ),
+        content: Text(mensaje, style: const TextStyle(height: 1.4)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(textoCancelar),
           ),
-          const SizedBox(width: 10),
-          Expanded(child: Text(titulo)),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: destructivo
+                  ? AppColors.error
+                  : PaletteScope.of(ctx).primary,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            ),
+            child: Text(textoConfirmar),
+          ),
         ],
       ),
-      content: Text(mensaje, style: const TextStyle(height: 1.4)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: Text(textoCancelar),
-        ),
-        ElevatedButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: destructivo
-                ? AppColors.error
-                : PaletteScope.of(ctx).primary,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          ),
-          child: Text(textoConfirmar),
-        ),
-      ],
     ),
   );
   return resultado ?? false;

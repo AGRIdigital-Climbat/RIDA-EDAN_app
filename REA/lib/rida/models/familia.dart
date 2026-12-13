@@ -58,6 +58,23 @@ class Familia {
 
   int get totalIntegrantes => integrantes.length;
 
+  int get totalMenores => integrantes.where((i) => i.esMenorDeEdad).length;
+
+  int get totalAdultosMayores =>
+      integrantes.where((i) => i.esAdultoMayor).length;
+
+  int get totalConDiscapacidad =>
+      integrantes.where((i) => i.tieneDiscapacidad).length;
+
+  int get totalGestantes => integrantes.where((i) => i.esGestante).length;
+
+  int get totalLactantes => integrantes.where((i) => i.esLactante).length;
+
+  int get totalConCondicionEspecial =>
+      integrantes.where((i) => i.tieneCondicionEspecial).length;
+
+  bool get tieneCondicionesEspeciales => totalConCondicionEspecial > 0;
+
   factory Familia.desdeJson(Map<String, dynamic> j) => Familia(
     idFamilia: _int(j['id_familia']),
     idFamiliaOff: _str(j['id_familia_off']),
@@ -118,6 +135,7 @@ class Familia {
     String? uuidFamilia,
     List<Integrante>? integrantes,
     List<UbicacionFamilia>? ubicaciones,
+    String? fechaModificacion,
   }) => Familia(
     idFamilia: idFamilia ?? this.idFamilia,
     idFamiliaOff: idFamiliaOff,
@@ -131,7 +149,7 @@ class Familia {
     integrantes: integrantes ?? this.integrantes,
     ubicaciones: ubicaciones ?? this.ubicaciones,
     fechaCreacion: fechaCreacion,
-    fechaModificacion: fechaModificacion,
+    fechaModificacion: fechaModificacion ?? this.fechaModificacion,
   );
 
   String toJsonString() => jsonEncode(toJson());

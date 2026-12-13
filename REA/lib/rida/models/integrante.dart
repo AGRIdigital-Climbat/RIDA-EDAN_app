@@ -82,6 +82,20 @@ class Integrante {
     return anios < 0 ? null : anios;
   }
 
+  /// Menor de edad según la fecha de nacimiento.
+  bool get esMenorDeEdad => edad != null && edad! < 18;
+
+  /// Adulto mayor (60 años o más, criterio usado en el RIDA).
+  bool get esAdultoMayor => edad != null && edad! >= 60;
+
+  bool get tieneDiscapacidad => idDiscapacidad != null;
+  bool get esGestante => (gestanteSemanas ?? 0) > 0;
+  bool get esLactante => (lactanteMeses ?? 0) > 0;
+
+  /// Discapacidad, gestación o lactancia registradas.
+  bool get tieneCondicionEspecial =>
+      tieneDiscapacidad || esGestante || esLactante;
+
   factory Integrante.desdeJson(Map<String, dynamic> j) => Integrante(
     idIntegrante: _int(j['id_integrante']),
     idFamilia: _int(j['id_familia']),
@@ -210,6 +224,10 @@ class Integrante {
     int? lactanteMeses,
     int? idDiscapacidad,
     String? discapacidadNombre,
+    int? idEnfermedad,
+    String? enfermedadNombre,
+    String? fechaCreacion,
+    String? fechaModificacion,
     bool limpiarGestacion = false,
     bool limpiarDiscapacidad = false,
   }) => Integrante(
@@ -240,6 +258,10 @@ class Integrante {
     discapacidadNombre: limpiarDiscapacidad
         ? ''
         : discapacidadNombre ?? this.discapacidadNombre,
+    idEnfermedad: idEnfermedad ?? this.idEnfermedad,
+    enfermedadNombre: enfermedadNombre ?? this.enfermedadNombre,
+    fechaCreacion: fechaCreacion ?? this.fechaCreacion,
+    fechaModificacion: fechaModificacion ?? this.fechaModificacion,
   );
 
   String toJsonString() => jsonEncode(toJson());

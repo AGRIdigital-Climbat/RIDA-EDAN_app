@@ -31,7 +31,17 @@ class RidaProvider extends ChangeNotifier {
   bool _cargando = false;
   bool _refrescando = false;
   String? _error;
+
+  /// La pestaña RIDA es la cola de habilitación: arranca en «Por habilitar».
   FiltroEdan _filtro = FiltroEdan.porHabilitar;
+
+  /// Refresco automático en vuelo. Evita que abrir la pestaña, recuperar la
+  /// conexión y reanudar la app disparen descargas simultáneas.
+  Future<void>? _auto;
+
+  /// Último refresco automático exitoso, para no repetir la descarga en cada
+  /// cambio de pestaña seguido.
+  DateTime? _ultimoAutoRefresco;
 
   /// Detalle del evento abierto.
   EventoRida? _evento;
@@ -60,13 +70,27 @@ class RidaProvider extends ChangeNotifier {
     FiltroEdan.habilitados => _edan.where((e) => e.ridaHabilitado).toList(),
   };
 
-  /// Resumen para la pantalla de Inicio.
+  /// Resumen para la pantalla principal.
   int get totalPorHabilitar => _edan.where((e) => e.puedeHabilitar).length;
   int get totalHabilitados => _edan.where((e) => e.ridaHabilitado).length;
 
   /// Eventos abiertos del usuario.
   List<EdanAprobado> get eventosAbiertos =>
       _edan.where((e) => e.ridaHabilitado && e.abierto).toList();
+
+  /// RIDA ya habilitados, con los abiertos primero.
+  ///
+  /// Es el contenido de la pestaña principal: se listan todos (también los
+  /// cerrados, como historial), pero lo que aún se puede empadronar queda
+  /// arriba.
+  List<EdanAprobado> get eventosHabilitados {
+    final lista = _edan.where((e) => e.ridaHabilitado).toList();
+    lista.sort((a, b) {
+      if (a.abierto == b.abierto) return 0;
+      return a.abierto ? -1 : 1;
+    });
+    return lista;
+  }
 
   Future<void> cargar({bool forzarRed = false}) async {
     _cargando = true;
@@ -113,7 +137,47 @@ class RidaProvider extends ChangeNotifier {
     notifyListeners();
     await cargar(forzarRed: true);
     _refrescando = false;
+    _ultimoAutoRefresco = DateTime.now();
     notifyListeners();
+  }
+
+  /// Refresco automático del listado: pinta primero lo guardado en SQLite y,
+  /// si hay red, trae la versión del servidor.
+  ///
+  /// Es el que hace que la pestaña RIDA se actualice sola: al abrirla, al
+  /// recuperar la conexión, al volver la app a primer plano y después de
+  /// sincronizar. No muestra el spinner de "Actualizar" para no tapar la lista
+  /// que el usuario ya está viendo.
+  Future<void> autoRefrescar({bool force = false}) {
+    final enCurso = _auto;
+    if (enCurso != null) return enCurso;
+
+    if (!force &&
+        _ultimoAutoRefresco != null &&
+        DateTime.now().difference(_ultimoAutoRefresco!) <
+            const Duration(seconds: 20)) {
+      return Future<void>.value();
+    }
+
+    final future = _autoRefrescar().whenComplete(() => _auto = null);
+    _auto = future;
+    return future;
+  }
+
+  Future<void> _autoRefrescar() async {
+    // Otra carga manual ya está en vuelo: dejará los datos frescos.
+    if (_cargando || _refrescando) return;
+
+    try {
+      await cargarDesdeLocal();
+      if (!enLinea) return;
+
+      await cargar(forzarRed: true);
+      if (_error == null) _ultimoAutoRefresco = DateTime.now();
+    } catch (_) {
+      // Un refresco en segundo plano nunca debe romper la pantalla: si algo
+      // falla se conserva el listado que ya estaba visible.
+    }
   }
 
   void setFiltro(FiltroEdan filtro) {

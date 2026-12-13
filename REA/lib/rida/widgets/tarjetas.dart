@@ -99,7 +99,9 @@ class TarjetaEdan extends StatelessWidget {
                     )
                   else if (habilitado)
                     ChipEstado(
-                      texto: edan.eventoEstadoNombre.isNotEmpty ? edan.eventoEstadoNombre : (edan.abierto ? 'Habilitado' : 'Cerrado'),
+                      texto: edan.eventoEstadoNombre.isNotEmpty
+                          ? edan.eventoEstadoNombre
+                          : (edan.abierto ? 'Habilitado' : 'Cerrado'),
                       color: edan.abierto
                           ? AppColors.aprobado
                           : AppColors.cerrado,
@@ -156,9 +158,21 @@ class TarjetaEdan extends StatelessWidget {
                   spacing: 12,
                   runSpacing: 4,
                   children: [
-                    _MiniDato(icono: Icons.groups, valor: '$nFamiliasRida', texto: 'familias'),
-                    _MiniDato(icono: Icons.people, valor: '$nIntegrantesRida', texto: 'personas'),
-                    _MiniDato(icono: Icons.list_alt, valor: '$nNecesidadesRida', texto: 'necesidades'),
+                    _MiniDato(
+                      icono: Icons.groups,
+                      valor: '$nFamiliasRida',
+                      texto: 'familias',
+                    ),
+                    _MiniDato(
+                      icono: Icons.people,
+                      valor: '$nIntegrantesRida',
+                      texto: 'personas',
+                    ),
+                    _MiniDato(
+                      icono: Icons.list_alt,
+                      valor: '$nNecesidadesRida',
+                      texto: 'necesidades',
+                    ),
                   ],
                 ),
               ] else
@@ -166,8 +180,16 @@ class TarjetaEdan extends StatelessWidget {
                   spacing: 12,
                   runSpacing: 4,
                   children: [
-                    _MiniDato(icono: Icons.groups, valor: '${edan.totalFamiliasAfectadas ?? 0}', texto: 'familias'),
-                    _MiniDato(icono: Icons.people, valor: '${edan.totalPoblacionAfectada ?? 0}', texto: 'personas'),
+                    _MiniDato(
+                      icono: Icons.groups,
+                      valor: '${edan.totalFamiliasAfectadas ?? 0}',
+                      texto: 'familias',
+                    ),
+                    _MiniDato(
+                      icono: Icons.people,
+                      valor: '${edan.totalPoblacionAfectada ?? 0}',
+                      texto: 'personas',
+                    ),
                   ],
                 ),
               const SizedBox(height: 10),
@@ -175,19 +197,19 @@ class TarjetaEdan extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                    porHabilitar
-                        ? 'Toca para habilitar el RIDA'
-                        : habilitado
-                        ? 'Toca para ver las localidades'
-                        : 'Toca para ver el detalle',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: porHabilitar
-                          ? paleta.accent
-                          : AppColors.textSecondary,
+                      porHabilitar
+                          ? 'Toca para habilitar el RIDA'
+                          : habilitado
+                          ? 'Toca para ver las localidades'
+                          : 'Toca para ver el detalle',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: porHabilitar
+                            ? paleta.accent
+                            : AppColors.textSecondary,
+                      ),
                     ),
-                  ),
                   ),
                   const Spacer(),
                   Icon(
@@ -336,6 +358,7 @@ class TarjetaFamilia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletteScope.of(context);
     final jefe = familia.jefe;
     final nombre = jefe == null
         ? 'Familia ${OfflineId.corto(familia.idFamiliaOff)}'
@@ -365,9 +388,9 @@ class TarjetaFamilia extends StatelessWidget {
                     ),
                   ),
                   if (!familia.sincronizada)
-                    const ChipEstado(
+                    ChipEstado(
                       texto: 'Pendiente',
-                      color: AppColors.pending,
+                      color: paleta.accent,
                       icono: Icons.cloud_upload_outlined,
                     )
                   else if (onEliminar != null)
@@ -416,17 +439,13 @@ class TarjetaFamilia extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: AppColors.pending.withValues(alpha: 0.08),
+                    color: paleta.primary.withValues(alpha: 0.07),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
-                        Icons.notes,
-                        size: 14,
-                        color: AppColors.pending,
-                      ),
+                      Icon(Icons.notes, size: 14, color: paleta.primary),
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
@@ -461,6 +480,7 @@ class TarjetaIntegrante extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletteScope.of(context);
     final iniciales = _iniciales(integrante);
     final etiquetas = <Widget>[
       if (integrante.esJefe)
@@ -482,12 +502,12 @@ class TarjetaIntegrante extends StatelessWidget {
       if (integrante.gestanteSemanas != null && integrante.gestanteSemanas! > 0)
         ChipEstado(
           texto: 'Gestante ${integrante.gestanteSemanas} sem',
-          color: AppColors.pending,
+          color: AppColors.enRevision,
         ),
       if (!integrante.sincronizado)
-        const ChipEstado(
+        ChipEstado(
           texto: 'Pendiente',
-          color: AppColors.pending,
+          color: paleta.accent,
           icono: Icons.cloud_upload_outlined,
         ),
     ];
@@ -576,19 +596,13 @@ class TarjetaIntegrante extends StatelessWidget {
 
 /// Fila de una necesidad dentro de la familia, con check de entrega.
 class TarjetaNecesidad extends StatelessWidget {
-  const TarjetaNecesidad({
-    super.key,
-    required this.necesidad,
-    this.onEliminar,
-  });
+  const TarjetaNecesidad({super.key, required this.necesidad, this.onEliminar});
 
   final Necesidad necesidad;
   final VoidCallback? onEliminar;
 
   @override
   Widget build(BuildContext context) {
-    final prioridad = necesidad.prioridad;
-
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 1,
@@ -596,46 +610,39 @@ class TarjetaNecesidad extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            const Icon(Icons.inventory_2_outlined, color: AppColors.textSecondary),
+            const Icon(
+              Icons.inventory_2_outlined,
+              color: AppColors.textSecondary,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    // Necesidades por categoría (modal web): sin artículo,
-                    // el título es la categoría de ayuda.
-                    necesidad.articuloNombre.isNotEmpty
-                        ? necesidad.articuloNombre
-                        : (necesidad.categoriaNombre.isNotEmpty
-                              ? necesidad.categoriaNombre
-                              : 'Artículo #${necesidad.idArticulo}'),
+                    // Necesidades por categoría: el título es la categoría de
+                    // ayuda. La cantidad y la prioridad las calcula el motor
+                    // E1 en la web, por eso no se muestran aquí.
+                    necesidad.categoriaNombre.isNotEmpty
+                        ? necesidad.categoriaNombre
+                        : 'Necesidad',
                     style: const TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    necesidad.articuloNombre.isEmpty &&
-                            necesidad.categoriaNombre.isNotEmpty
-                        // Necesidad por categoría: sin cantidad en pantalla
-                        // (el motor E1 la calcula con el kit municipal).
-                        ? ValidadorNecesidadLabel.prioridad(prioridad)
-                        : '${necesidad.cantidad} '
-                              '${necesidad.unidadDeMedida ?? "unidad(es)"}'
-                              ' · ${ValidadorNecesidadLabel.prioridad(prioridad)}',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
+                  if (!necesidad.sincronizada)
+                    const Text(
+                      'Pendiente de sincronizar',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
-            if (prioridad == 1)
-              const ChipEstado(texto: 'Alta', color: AppColors.error),
             if (onEliminar != null)
               IconButton(
                 onPressed: onEliminar,
@@ -648,17 +655,6 @@ class TarjetaNecesidad extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Etiquetas de prioridad, aisladas para no arrastrar el validador a la vista.
-class ValidadorNecesidadLabel {
-  const ValidadorNecesidadLabel._();
-
-  static String prioridad(int valor) => switch (valor) {
-    1 => 'Prioridad alta',
-    2 => 'Prioridad media',
-    _ => 'Prioridad baja',
-  };
 }
 
 /// Resultado de búsqueda global de personas.

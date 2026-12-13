@@ -152,6 +152,9 @@ class Necesidad {
   bool get entregada => estado;
   bool get sincronizada => idNecesidad != null;
 
+  /// Cantidad numérica para validaciones y ordenamientos.
+  double get cantidadNumero => double.tryParse(cantidad.trim()) ?? 0;
+
   factory Necesidad.desdeJson(Map<String, dynamic> j) => Necesidad(
     idNecesidad: _int(j['id_necesidad']),
     idFamilia: _int(j['id_familia']),
@@ -239,6 +242,11 @@ class Necesidad {
     String? uuidFamilia,
     int? idCategoriaAyuda,
     String? categoriaNombre,
+    int? idArticulo,
+    String? articuloNombre,
+    String? articuloCodigo,
+    String? unidadDeMedida,
+    String? fechaModificacion,
   }) => Necesidad(
     idNecesidad: idNecesidad ?? this.idNecesidad,
     idFamilia: idFamilia,
@@ -247,17 +255,17 @@ class Necesidad {
     uuidNecesidad: uuidNecesidad ?? this.uuidNecesidad,
     idFamiliaOff: idFamiliaOff ?? this.idFamiliaOff,
     uuidFamilia: uuidFamilia ?? this.uuidFamilia,
-    idArticulo: idArticulo,
-    articuloNombre: articuloNombre,
-    articuloCodigo: articuloCodigo,
+    idArticulo: idArticulo ?? this.idArticulo,
+    articuloNombre: articuloNombre ?? this.articuloNombre,
+    articuloCodigo: articuloCodigo ?? this.articuloCodigo,
     idCategoriaAyuda: idCategoriaAyuda ?? this.idCategoriaAyuda,
     categoriaNombre: categoriaNombre ?? this.categoriaNombre,
-    unidadDeMedida: unidadDeMedida,
+    unidadDeMedida: unidadDeMedida ?? this.unidadDeMedida,
     cantidad: cantidad ?? this.cantidad,
     prioridad: prioridad ?? this.prioridad,
     estado: estado ?? this.estado,
     fechaCreacion: fechaCreacion,
-    fechaModificacion: fechaModificacion,
+    fechaModificacion: fechaModificacion ?? this.fechaModificacion,
   );
 
   String toJsonString() => jsonEncode(toJson());

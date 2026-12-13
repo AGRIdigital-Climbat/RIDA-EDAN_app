@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
@@ -7,6 +7,7 @@ import '../models/rida_registro.dart';
 import '../providers/auth_provider.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/empadronamiento_provider.dart';
+import '../utils/rida_validacion.dart';
 import '../widgets/base.dart';
 
 /// Modal de necesidades de una familia (espejo del `RidaNecesidadModal` web).
@@ -32,10 +33,11 @@ Future<void> mostrarNecesidadesSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    backgroundColor: PaletteScope.of(context).background,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (_) => _SheetNecesidades(idFamiliaOff: idFamiliaOff),
+    builder: (_) => envolverRida(_SheetNecesidades(idFamiliaOff: idFamiliaOff)),
   );
 }
 
@@ -53,7 +55,9 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
 
   /// Necesidad en edición (lápiz); `null` = alta nueva.
   Necesidad? _editando;
-  int? _categoriaSel;
+
+  /// Categorías elegidas. En alta puede haber varias; en edición siempre una.
+  final Set<int> _seleccionadas = <int>{};
   String? _errorForm;
   bool _descargandoCatalogo = false;
 
@@ -74,8 +78,10 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
     if (!mounted) return;
     setState(() => _descargandoCatalogo = false);
     if (!ok) {
-      setState(() => _errorForm =
-          'No se pudo descargar el catálogo. Revisa la conexión.');
+      setState(
+        () => _errorForm =
+            'No se pudo descargar el catálogo. Revisa la conexión.',
+      );
     }
   }
 
@@ -94,7 +100,7 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
   void _nuevaNecesidad() {
     setState(() {
       _editando = null;
-      _categoriaSel = null;
+      _seleccionadas.clear();
       _errorForm = null;
       _modoForm = true;
     });
@@ -103,7 +109,9 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
   void _editar(Necesidad n) {
     setState(() {
       _editando = n;
-      _categoriaSel = n.idCategoriaAyuda;
+      _seleccionadas
+        ..clear()
+        ..addAll([if (n.idCategoriaAyuda != null) n.idCategoriaAyuda!]);
       _errorForm = null;
       _modoForm = true;
     });
@@ -113,42 +121,99 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
     setState(() {
       _modoForm = false;
       _editando = null;
-      _categoriaSel = null;
+      _seleccionadas.clear();
       _errorForm = null;
     });
   }
 
   Future<void> _guardar() async {
-    final categoria = _categoriaSel;
-    if (categoria == null) return;
-    final emp = context.read<EmpadronamientoProvider>();
-    final nombre = RidaAuthProvider.instance.catalogos.categoriasAyuda
-        .where((c) => c.id == categoria)
-        .map((c) => c.nombre)
-        .firstOrNull;
-    if (nombre == null) return;
+    if (_seleccionadas.isEmpty) return;
 
-    final ok = _editando == null
-        ? await emp.agregarNecesidad(
-            idFamiliaOff: widget.idFamiliaOff,
-            idCategoriaAyuda: categoria,
-            categoriaNombre: nombre,
-          )
-        : await emp.editarNecesidadCategoria(
-            _editando!,
-            idCategoriaAyuda: categoria,
-            categoriaNombre: nombre,
-          );
+    final catalogos = RidaAuthProvider.instance.catalogos;
+
+    // Respeta el orden del catálogo y descarta ids que ya no existan.
+    final elegidas = <ItemCatalogo>[
+      for (final c in catalogos.categoriasAyuda)
+        if (_seleccionadas.contains(c.id)) c,
+    ];
+    if (elegidas.isEmpty) return;
+
+    for (final categoria in elegidas) {
+      final errores = ValidadorNecesidad.validar(
+        idCategoriaAyuda: categoria.id,
+      );
+      if (errores.isNotEmpty) {
+        setState(() => _errorForm = errores.values.first);
+        return;
+      }
+    }
+
+    final editando = _editando;
+    final detalle = elegidas.map((c) => c.nombre).join(', ');
+    final confirmado = await confirmarAccion(
+      context,
+      titulo: editando != null
+          ? 'Guardar cambios'
+          : elegidas.length == 1
+          ? 'Guardar necesidad'
+          : 'Guardar necesidades',
+      mensaje: editando == null && elegidas.length > 1
+          ? 'Se agregarán ${elegidas.length} necesidades:\n$detalle'
+          : 'Categoría: $detalle',
+      textoConfirmar: 'Guardar',
+      icono: Icons.save_outlined,
+    );
+    if (!confirmado || !mounted) return;
+
+    final emp = context.read<EmpadronamientoProvider>();
+
+    if (editando != null) {
+      final categoria = elegidas.first;
+      final ok = await emp.editarNecesidadCategoria(
+        editando,
+        idCategoriaAyuda: categoria.id,
+        categoriaNombre: categoria.nombre,
+      );
+      if (!mounted) return;
+      if (!ok) {
+        setState(
+          () => _errorForm =
+              emp.error ??
+              'Esa categoría ya está registrada para esta familia.',
+        );
+        return;
+      }
+      _salirForm();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Necesidad "${categoria.nombre}" guardada.'),
+          backgroundColor: AppColors.aprobado,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    final guardadas = await emp.agregarNecesidadesLote(
+      idFamiliaOff: widget.idFamiliaOff,
+      categorias: elegidas,
+    );
     if (!mounted) return;
-    if (!ok) {
-      setState(() => _errorForm =
-          emp.error ?? 'Esa categoría ya está registrada para esta familia.');
+    if (guardadas == 0) {
+      setState(
+        () => _errorForm =
+            emp.error ?? 'No se pudo guardar la necesidad seleccionada.',
+      );
       return;
     }
     _salirForm();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Necesidad "$nombre" guardada.'),
+        content: Text(
+          guardadas == 1
+              ? 'Necesidad guardada.'
+              : '$guardadas necesidades guardadas.',
+        ),
         backgroundColor: AppColors.aprobado,
         duration: const Duration(seconds: 2),
       ),
@@ -202,7 +267,9 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
                 const SizedBox(height: 14),
                 Text(
                   _modoForm
-                      ? (_editando == null ? 'Nueva necesidad' : 'Editar necesidad')
+                      ? (_editando == null
+                            ? 'Nueva necesidad'
+                            : 'Editar necesidad')
                       : 'Necesidades de la familia',
                   style: const TextStyle(
                     fontSize: 19,
@@ -213,8 +280,11 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
                 const SizedBox(height: 4),
                 Text(
                   _modoForm
-                      ? 'La necesidad indica QUÉ tipo de ayuda requiere el '
-                            'hogar; la cantidad la calcula el sistema.'
+                      ? (_editando == null
+                            ? 'Selecciona una o varias categorías de ayuda '
+                                  'que requiere el hogar.'
+                            : 'Indica la categoría de la ayuda que requiere '
+                                  'el hogar.')
                       : 'Una necesidad por categoría. Registra las que '
                             'requiere esta familia.',
                   style: const TextStyle(
@@ -261,7 +331,7 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
         final n = necesidades[i];
         final titulo = n.categoriaNombre.isNotEmpty
             ? n.categoriaNombre
-            : (n.articuloNombre.isNotEmpty ? n.articuloNombre : 'Necesidad');
+            : 'Necesidad';
         return Card(
           margin: const EdgeInsets.only(bottom: 10),
           elevation: 1,
@@ -274,12 +344,16 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            subtitle: n.sincronizada
-                ? null
-                : const Text(
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!n.sincronizada)
+                  const Text(
                     'Pendiente de sincronizar',
                     style: TextStyle(fontSize: 12),
                   ),
+              ],
+            ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -321,7 +395,8 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
         child: EstadoVacio(
           icono: Icons.inventory_2_outlined,
           titulo: 'Catálogo no disponible',
-          mensaje: _errorForm ??
+          mensaje:
+              _errorForm ??
               'No se pudo descargar el catálogo de categorías. Toca reintentar.',
           accionTexto: 'Reintentar',
           onAccion: _asegurarCatalogo,
@@ -329,13 +404,15 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
       );
     }
 
+    final esEdicion = _editando != null;
+
     return ListView(
       shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
       children: [
-        const Text(
-          'Categoría',
-          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+        Text(
+          esEdicion ? 'Categoría' : 'Categorías',
+          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
         Wrap(
@@ -343,17 +420,28 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
           runSpacing: 8,
           children: categorias.map((c) {
             final bloqueada = usadas.contains(c.id);
-            final seleccionada = _categoriaSel == c.id;
-            return ChoiceChip(
+            final seleccionada = _seleccionadas.contains(c.id);
+            return FilterChip(
               label: Text(bloqueada ? '${c.nombre} (ya registrada)' : c.nombre),
               selected: seleccionada,
               onSelected: bloqueada
                   ? null
                   : (_) => setState(() {
-                        _categoriaSel = c.id;
-                        _errorForm = null;
-                      }),
-              showCheckmark: false,
+                      // En edición solo se puede dejar una categoría; en alta
+                      // se acumulan para guardarlas de una vez.
+                      if (esEdicion) {
+                        _seleccionadas
+                          ..clear()
+                          ..add(c.id);
+                      } else if (seleccionada) {
+                        _seleccionadas.remove(c.id);
+                      } else {
+                        _seleccionadas.add(c.id);
+                      }
+                      _errorForm = null;
+                    }),
+              showCheckmark: true,
+              checkmarkColor: Colors.white,
               disabledColor: AppColors.surface,
               backgroundColor: Colors.white,
               selectedColor: PaletteScope.of(context).primary,
@@ -387,6 +475,14 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
   // --- pie ---------------------------------------------------------------------
 
   Widget _pie(EmpadronamientoProvider emp) {
+    final esEdicion = _editando != null;
+    final cantidad = _seleccionadas.length;
+    final textoGuardar = esEdicion
+        ? 'Guardar cambios'
+        : cantidad > 1
+        ? 'Guardar $cantidad necesidades'
+        : 'Guardar necesidad';
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
       child: _modoForm
@@ -402,15 +498,11 @@ class _SheetNecesidadesState extends State<_SheetNecesidades> {
                 Expanded(
                   flex: 2,
                   child: AccionPrincipal(
-                    texto: _editando == null
-                        ? 'Guardar necesidad'
-                        : 'Guardar cambios',
-                    icono: _editando == null ? Icons.add : Icons.edit,
+                    texto: textoGuardar,
+                    icono: esEdicion ? Icons.edit : Icons.add,
                     cargando: emp.guardando,
-                    // disabled hasta elegir categoría (`puedeAgregar` web).
-                    onPressed: _categoriaSel == null || emp.guardando
-                        ? null
-                        : _guardar,
+                    // Deshabilitado hasta elegir al menos una categoría.
+                    onPressed: cantidad == 0 || emp.guardando ? null : _guardar,
                   ),
                 ),
               ],

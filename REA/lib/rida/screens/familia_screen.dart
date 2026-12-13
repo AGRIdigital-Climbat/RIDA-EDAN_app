@@ -6,6 +6,7 @@ import '../config/theme.dart';
 import '../models/familia.dart';
 import '../models/integrante.dart';
 import '../models/rida_registro.dart';
+import '../providers/auth_provider.dart';
 import '../providers/empadronamiento_provider.dart';
 import '../utils/offline_id.dart';
 import '../widgets/base.dart';
@@ -19,16 +20,9 @@ import 'necesidades_sheet.dart';
 /// **ubicación** y **necesidades**. Las dos acciones que más se usan
 /// (agregar integrante, agregar necesidad) están siempre visibles al pie.
 class FamiliaScreen extends StatefulWidget {
-  const FamiliaScreen({
-    super.key,
-    required this.idFamiliaOff,
-    this.recienCreada = false,
-  });
+  const FamiliaScreen({super.key, required this.idFamiliaOff});
 
   final String idFamiliaOff;
-
-  /// Venido de un alta recién hecha: se enfoca directo en agregar integrantes.
-  final bool recienCreada;
 
   @override
   State<FamiliaScreen> createState() => _FamiliaScreenState();
@@ -40,7 +34,6 @@ class _FamiliaScreenState extends State<FamiliaScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<EmpadronamientoProvider>().abrirFamilia(widget.idFamiliaOff);
-      if (widget.recienCreada) _agregarIntegrante();
     });
   }
 
@@ -57,27 +50,42 @@ class _FamiliaScreenState extends State<FamiliaScreen> {
         heroTag: 'asistente_ia_rida_familia',
       ),
       appBar: AppBar(
-        title: Text(
-          jefe == null
-              ? 'Familia ${OfflineId.corto(widget.idFamiliaOff)}'
-              : '${jefe.nombre} ${jefe.apellido}'.trim(),
-          style: const TextStyle(fontSize: 17),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              jefe == null
+                  ? 'Familia ${OfflineId.corto(widget.idFamiliaOff)}'
+                  : '${jefe.nombre} ${jefe.apellido}'.trim(),
+              style: const TextStyle(fontSize: 17),
+            ),
+            Text(
+              (familia?.localidadNombre ?? '').isEmpty
+                  ? 'Empadronamiento'
+                  : familia!.localidadNombre,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w400,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+            ),
+          ],
         ),
         actions: [
           if (familia != null && !familia.sincronizada)
-            const Padding(
-              padding: EdgeInsets.only(right: 12),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
               child: Center(
                 child: ChipEstado(
                   texto: 'Por subir',
-                  color: AppColors.pending,
+                  color: PaletteScope.of(context).accent,
                   icono: Icons.cloud_upload_outlined,
                 ),
               ),
             ),
         ],
       ),
-      body: _cuerpo(context, emp, familia),
+      body: _cuerpo(context, emp, familia, emp.formulario),
       bottomNavigationBar: familia == null
           ? null
           : _PiesFamilia(
@@ -91,6 +99,7 @@ class _FamiliaScreenState extends State<FamiliaScreen> {
     BuildContext context,
     EmpadronamientoProvider emp,
     Familia? familia,
+    FormularioRida? formulario,
   ) {
     if (emp.cargando && familia == null) {
       return const Center(child: CircularProgressIndicator());
@@ -111,7 +120,9 @@ class _FamiliaScreenState extends State<FamiliaScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        _FichaJefe(familia: familia),
+        _FichaContexto(familia: familia, formulario: formulario),
+        const SizedBox(height: 12),
+        _ResumenFamilia(familia: familia),
         const SizedBox(height: 20),
 
         // --- Integrantes ---
@@ -222,21 +233,14 @@ class _FamiliaScreenState extends State<FamiliaScreen> {
   }
 
   Future<void> _agregarIntegrante() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => IntegranteFormScreen(idFamiliaOff: widget.idFamiliaOff),
-      ),
-    );
+    await showIntegranteSheet(context, idFamiliaOff: widget.idFamiliaOff);
   }
 
   Future<void> _editarIntegrante(Integrante i) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => IntegranteFormScreen(
-          idFamiliaOff: widget.idFamiliaOff,
-          existente: i,
-        ),
-      ),
+    await showIntegranteSheet(
+      context,
+      idFamiliaOff: widget.idFamiliaOff,
+      existente: i,
     );
   }
 
@@ -266,7 +270,7 @@ class _FamiliaScreenState extends State<FamiliaScreen> {
   Future<void> _eliminarNecesidad(Necesidad n) async {
     final etiqueta = n.categoriaNombre.isNotEmpty
         ? n.categoriaNombre
-        : n.articuloNombre;
+        : 'Necesidad';
     final ok = await confirmarAccion(
       context,
       titulo: 'Quitar necesidad',
@@ -319,13 +323,30 @@ class _PiesFamilia extends StatelessWidget {
   }
 }
 
-class _FichaJefe extends StatelessWidget {
-  const _FichaJefe({required this.familia});
+/// Contexto de la familia en solo lectura.
+///
+/// El código, el albergue, la geografía y la fecha los genera la app; el
+/// usuario no los captura, solo los verifica antes de registrar integrantes.
+class _FichaContexto extends StatelessWidget {
+  const _FichaContexto({required this.familia, this.formulario});
 
   final Familia familia;
+  final FormularioRida? formulario;
 
   @override
   Widget build(BuildContext context) {
+    final auth = RidaAuthProvider.instance;
+    final provincia = auth.provinciaNombre;
+    final departamento = (formulario?.departamentoNombre ?? '').isNotEmpty
+        ? formulario!.departamentoNombre
+        : auth.departamentoNombre;
+    final municipio = (formulario?.municipioNombre ?? '').isNotEmpty
+        ? formulario!.municipioNombre
+        : auth.municipioNombre;
+    final albergue = familia.ubicaciones.isEmpty
+        ? ''
+        : familia.ubicaciones.first.tipoAlbergueNombre;
+
     return Card(
       margin: EdgeInsets.zero,
       elevation: 1,
@@ -334,17 +355,62 @@ class _FichaJefe extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.folder_shared_outlined,
+                  size: 18,
+                  color: PaletteScope.of(context).primary,
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'Contexto de la familia',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
             DatoFila(
-              etiqueta: 'Familia',
+              etiqueta: 'Código de familia',
               valor: OfflineId.corto(familia.idFamiliaOff),
               icono: Icons.tag,
+              destacado: true,
             ),
             DatoFila(
-              etiqueta: 'Localidad',
+              etiqueta: 'Tipo de albergue',
+              valor: albergue.isEmpty ? 'Sin especificar' : albergue,
+              icono: Icons.home_work_outlined,
+            ),
+            DatoFila(
+              etiqueta: 'Departamento',
+              valor: departamento.isEmpty ? '—' : departamento,
+              icono: Icons.map_outlined,
+            ),
+            DatoFila(
+              etiqueta: 'Provincia',
+              valor: provincia.isEmpty ? '—' : provincia,
+              icono: Icons.account_balance_outlined,
+            ),
+            DatoFila(
+              etiqueta: 'Municipio',
+              valor: municipio.isEmpty ? '—' : municipio,
+              icono: Icons.location_city,
+            ),
+            DatoFila(
+              etiqueta: 'Comunidad / localidad',
               valor: familia.localidadNombre.isEmpty
                   ? '—'
                   : familia.localidadNombre,
-              icono: Icons.location_city,
+              icono: Icons.holiday_village_outlined,
+            ),
+            DatoFila(
+              etiqueta: 'Fecha de registro',
+              valor: _fechaCorta(familia.fechaCreacion),
+              icono: Icons.event_available_outlined,
             ),
             if ((familia.observacion ?? '').isNotEmpty)
               DatoFila(
@@ -356,12 +422,109 @@ class _FichaJefe extends StatelessWidget {
               etiqueta: 'Estado',
               valor: familia.sincronizada
                   ? 'Registrada en la plataforma'
-                  : 'Guardada en este equipo',
+                  : 'Guardada en este equipo (borrador local)',
               icono: familia.sincronizada ? Icons.cloud_done : Icons.cloud_off,
             ),
           ],
         ),
       ),
+    );
+  }
+
+  /// `dd/mm/aaaa` a partir de una fecha ISO; `—` si no hay fecha válida.
+  String _fechaCorta(String? iso) {
+    final fecha = DateTime.tryParse((iso ?? '').trim());
+    if (fecha == null) return '—';
+    final d = fecha.day.toString().padLeft(2, '0');
+    final m = fecha.month.toString().padLeft(2, '0');
+    return '$d/$m/${fecha.year}';
+  }
+}
+
+/// Resumen de composición de la familia: total, menores, adultos mayores y
+/// personas con condiciones especiales.
+class _ResumenFamilia extends StatelessWidget {
+  const _ResumenFamilia({required this.familia});
+
+  final Familia familia;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 1,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        child: Wrap(
+          spacing: 18,
+          runSpacing: 12,
+          children: [
+            _MetricaFamilia(
+              icono: Icons.groups,
+              valor: '${familia.totalIntegrantes}',
+              etiqueta: 'Personas',
+            ),
+            _MetricaFamilia(
+              icono: Icons.child_care,
+              valor: '${familia.totalMenores}',
+              etiqueta: 'Menores',
+            ),
+            _MetricaFamilia(
+              icono: Icons.elderly,
+              valor: '${familia.totalAdultosMayores}',
+              etiqueta: 'Adultos mayores',
+            ),
+            _MetricaFamilia(
+              icono: Icons.health_and_safety_outlined,
+              valor: '${familia.totalConCondicionEspecial}',
+              etiqueta: 'Cond. especiales',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MetricaFamilia extends StatelessWidget {
+  const _MetricaFamilia({
+    required this.icono,
+    required this.valor,
+    required this.etiqueta,
+  });
+
+  final IconData icono;
+  final String valor;
+  final String etiqueta;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icono, size: 19, color: PaletteScope.of(context).primary),
+        const SizedBox(width: 7),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              valor,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            Text(
+              etiqueta,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

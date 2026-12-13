@@ -1,4 +1,6 @@
-﻿import 'package:flutter/foundation.dart';
+﻿import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 
 import '../services/sync_manager.dart';
 
@@ -14,6 +16,13 @@ class RidaSyncProvider extends ChangeNotifier {
   int _pendientes = 0;
   bool _sincronizando = false;
   SyncResultado? _ultimoResultado;
+
+  /// Se ejecuta al terminar una sincronización para que el listado se refresque
+  /// solo, sin que el usuario tenga que recargar la pestaña.
+  ///
+  /// Es un callback y no una dependencia directa de [RidaProvider] para no
+  /// acoplar el motor de subida con la pantalla que lo muestra.
+  Future<void> Function()? alTerminar;
 
   /// Operaciones en cola esperando subir.
   int get pendientes => _pendientes;
@@ -56,6 +65,13 @@ class RidaSyncProvider extends ChangeNotifier {
       _sincronizando = false;
       await refrescarContador();
       notifyListeners();
+      // Tras subir los cambios, el listado se refresca solo: el servidor pudo
+      // cambiar el estado de los RIDA y no queremos obligar a recargar.
+      // Se lanza sin esperar para no retrasar el resumen de la sincronización.
+      final aviso = alTerminar;
+      if (aviso != null) {
+        unawaited(aviso().catchError((_) {}));
+      }
     }
   }
 

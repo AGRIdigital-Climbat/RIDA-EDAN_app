@@ -15,7 +15,7 @@ import '../services/database_helper.dart';
 import '../utils/offline_id.dart';
 import '../widgets/base.dart';
 import '../widgets/tarjetas.dart';
-import 'formulario_screen.dart';
+import 'empadronamiento_screen.dart';
 
 /// Origen de la búsqueda.
 enum OrigenBusqueda {
@@ -352,27 +352,29 @@ class _BuscarScreenState extends State<BuscarScreen> {
       return;
     }
 
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => FormularioScreen(
-          localidad: LocalidadFormulario(
-            idFormulario: formulario.idFormulario,
-            idEdanLocalidad: formulario.idEdanLocalidad,
-            idEdan: formulario.idEdan,
-            idEventoRida: formulario.idEventoRida,
-            localidad: formulario.localidadNombre,
-            idDepartamento: formulario.idDepartamento,
-            idMunicipio: formulario.idMunicipio,
-            departamentoNombre: formulario.departamentoNombre,
-            municipioNombre: formulario.municipioNombre,
-            estado: EstadoRef.desdeCampos(formulario.estado, formulario.estado),
-            codigoEdan: formulario.codigoEdan,
-            nFamilias: formulario.nFamilias,
-            nIntegrantes: formulario.nIntegrantes,
-            nNecesidades: formulario.nNecesidades,
-          ),
-        ),
-      ),
+    final localidad = LocalidadFormulario(
+      idFormulario: formulario.idFormulario,
+      idEdanLocalidad: formulario.idEdanLocalidad,
+      idEdan: formulario.idEdan,
+      idEventoRida: formulario.idEventoRida,
+      localidad: formulario.localidadNombre,
+      idDepartamento: formulario.idDepartamento,
+      idMunicipio: formulario.idMunicipio,
+      departamentoNombre: formulario.departamentoNombre,
+      municipioNombre: formulario.municipioNombre,
+      estado: EstadoRef.desdeCampos(formulario.estado, formulario.estado),
+      codigoEdan: formulario.codigoEdan,
+      nFamilias: formulario.nFamilias,
+      nIntegrantes: formulario.nIntegrantes,
+      nNecesidades: formulario.nNecesidades,
+    );
+
+    // La búsqueda abre el empadronamiento con la localidad de esa persona ya
+    // seleccionada, sin pasar por la antigua pantalla intermedia.
+    await abrirEmpadronamiento(
+      context,
+      formulario.idEventoRida,
+      localidadInicial: localidad,
     );
 
     if (mounted) _buscar(_control.text);

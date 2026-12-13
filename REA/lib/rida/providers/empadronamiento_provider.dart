@@ -2,6 +2,7 @@
 
 import 'package:flutter/foundation.dart';
 
+import '../models/catalogos.dart';
 import '../models/familia.dart';
 import '../models/integrante.dart';
 import '../models/rida_evento.dart';
@@ -12,6 +13,7 @@ import '../services/database_helper.dart';
 import '../services/rida_service.dart';
 import '../utils/offline_id.dart';
 import '../utils/rida_texto.dart';
+import '../utils/rida_validacion.dart';
 import 'connectivity_provider.dart';
 
 /// Provider del empadronamiento: formulario → familias → integrantes/necesidades.
@@ -70,6 +72,12 @@ class EmpadronamientoProvider extends ChangeNotifier {
     LocalidadFormulario localidad, {
     bool forzarRed = false,
   }) async {
+    // Al cambiar de localidad no se debe mostrar ni un frame con las familias
+    // de la anterior. El pull-to-refresh de la misma localidad conserva la
+    // lista visible mientras llega la respuesta.
+    if (_idFormulario != localidad.idFormulario) {
+      _familias = const [];
+    }
     _idFormulario = localidad.idFormulario;
     _localidad = localidad;
     _familiaAbierta = null;
@@ -240,7 +248,10 @@ class EmpadronamientoProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final actualizada = actual.copyWith(observacion: observacion);
+      final actualizada = actual.copyWith(
+        observacion: observacion,
+        fechaModificacion: DateTime.now().toIso8601String(),
+      );
       await _db.guardarFamilia(
         actualizada,
         op: actual.sincronizada ? SyncOp.actualizar : SyncOp.crear,
@@ -293,6 +304,14 @@ class EmpadronamientoProvider extends ChangeNotifier {
   }) async {
     final familia = await _db.leerFamilia(idFamiliaOff);
     if (familia == null) return null;
+
+    final duplicado = await _documentoDuplicado(idFamiliaOff, numeroDocumento);
+    if (duplicado) {
+      _error = 'Ese número de documento ya está registrado en esta familia.';
+      notifyListeners();
+      return null;
+    }
+
     _guardando = true;
     notifyListeners();
 
@@ -356,6 +375,18 @@ class EmpadronamientoProvider extends ChangeNotifier {
         .where((i) => i.idIntegranteOff == idIntegranteOff)
         .firstOrNull;
     if (actual == null || familia == null) return;
+
+    final duplicado = await _documentoDuplicado(
+      idFamiliaOff,
+      numeroDocumento,
+      excluirIdIntegranteOff: idIntegranteOff,
+    );
+    if (duplicado) {
+      _error = 'Ese número de documento ya está registrado en esta familia.';
+      notifyListeners();
+      return;
+    }
+
     _guardando = true;
     notifyListeners();
 
@@ -375,6 +406,7 @@ class EmpadronamientoProvider extends ChangeNotifier {
         lactanteMeses: lactanteMeses,
         limpiarGestacion: gestanteSemanas == null && lactanteMeses == null,
         telefono: telefono,
+        fechaModificacion: DateTime.now().toIso8601String(),
       );
       await _db.guardarIntegrante(
         actualizado,
@@ -482,6 +514,76 @@ class EmpadronamientoProvider extends ChangeNotifier {
     }
   }
 
+  /// Agrega varias categorías de necesidad en un solo guardado.
+  ///
+  /// La hoja de necesidades permite seleccionar varias categorías; esta método
+  /// evita repetir la lectura de la familia y el refresco de la pantalla por
+  /// cada una. Mantiene la regla de negocio: una necesidad por categoría por
+  /// familia, descartando las ya registradas y los duplicados de la selección.
+  /// Devuelve cuántas se guardaron (0 si no quedó ninguna nueva).
+  Future<int> agregarNecesidadesLote({
+    required String idFamiliaOff,
+    required List<ItemCatalogo> categorias,
+  }) async {
+    final familia = await _db.leerFamilia(idFamiliaOff);
+    if (familia == null) return 0;
+
+    final actuales = await _db.leerNecesidades(idFamiliaOff);
+    final usadas = actuales
+        .map((n) => n.idCategoriaAyuda)
+        .whereType<int>()
+        .toSet();
+
+    final nuevas = <ItemCatalogo>[];
+    for (final categoria in categorias) {
+      if (usadas.contains(categoria.id)) continue;
+      usadas.add(categoria.id);
+      nuevas.add(categoria);
+    }
+
+    if (nuevas.isEmpty) {
+      _error = 'Las categorías seleccionadas ya están registradas.';
+      notifyListeners();
+      return 0;
+    }
+
+    _error = null;
+    _guardando = true;
+    notifyListeners();
+
+    try {
+      final ahora = DateTime.now().toIso8601String();
+      for (final categoria in nuevas) {
+        final necesidad = Necesidad(
+          idNecesidadOff: OfflineId.generar(),
+          // El uuid se genera UNA sola vez por necesidad: el sync lo reutiliza
+          // como upsert idempotente si tiene que reintentar.
+          uuidNecesidad: OfflineId.generar(),
+          idFamilia: familia.idFamilia,
+          idFormulario: _idFormulario,
+          idFamiliaOff: idFamiliaOff,
+          uuidFamilia: familia.uuidFamilia,
+          idCategoriaAyuda: categoria.id,
+          categoriaNombre: categoria.nombre,
+          cantidad: '0',
+          prioridad: 3,
+          fechaCreacion: ahora,
+        );
+        await _db.guardarNecesidad(
+          necesidad,
+          idFamiliaOff: idFamiliaOff,
+          op: SyncOp.crear,
+          idFormulario: _idFormulario,
+        );
+      }
+      await _trasGuardar();
+      return nuevas.length;
+    } finally {
+      _guardando = false;
+      notifyListeners();
+    }
+  }
+
   /// Cambia la categoría de una necesidad existente. La identidad
   /// (`uuid_necesidad`, `id_necesidad_off`) es inmutable: solo viaja el campo
   /// editable, igual que el PUT de la web. Respeta la regla de una necesidad
@@ -570,7 +672,36 @@ class EmpadronamientoProvider extends ChangeNotifier {
     ScopeGeo scope,
   ) => _service.buscarPersonas(termino, scope);
 
+  /// `true` si otra persona de la familia ya usa el mismo documento.
+  ///
+  /// Se expone para que el formulario marque el error antes de guardar; el
+  /// provider vuelve a comprobarlo como segunda validación.
+  Future<bool> documentoDuplicadoEnFamilia(
+    String idFamiliaOff,
+    String? documento, {
+    String? excluirIdIntegranteOff,
+  }) => _documentoDuplicado(
+    idFamiliaOff,
+    documento,
+    excluirIdIntegranteOff: excluirIdIntegranteOff,
+  );
+
   // --- interno ---
+
+  Future<bool> _documentoDuplicado(
+    String idFamiliaOff,
+    String? documento, {
+    String? excluirIdIntegranteOff,
+  }) async {
+    final doc = ValidadorIntegrante.normalizarDocumento(documento);
+    if (doc.isEmpty) return false;
+    final integrantes = await _db.leerIntegrantes(idFamiliaOff);
+    return integrantes.any(
+      (i) =>
+          i.idIntegranteOff != excluirIdIntegranteOff &&
+          ValidadorIntegrante.normalizarDocumento(i.numeroDocumento) == doc,
+    );
+  }
 
   /// Recarga lo visible y actualiza el badge de sync.
   Future<void> _trasGuardar() async {

@@ -25,11 +25,36 @@ class ValidadorIntegrante {
   static String sanearDocumento(String entrada) =>
       entrada.replaceAll(_soloDocumento, '').trim();
 
+  /// Forma canónica para comparar documentos y detectar duplicados.
+  ///
+  /// Ignora mayúsculas, espacios, guiones y puntos: "1.234.567 LP" y
+  /// "1234567lp" se consideran el mismo documento.
+  static String normalizarDocumento(String? documento) => (documento ?? '')
+      .trim()
+      .toUpperCase()
+      .replaceAll(RegExp(r'[\s\-.]'), '');
+
+  /// Separa un apellido completo en paterno y materno.
+  ///
+  /// Se mantiene por compatibilidad con datos antiguos, pero el formulario ya
+  /// captura **Nombres** y **Apellidos** en dos campos.
+  static ({String paterno, String materno}) separarApellido(String? apellido) {
+    final partes = (apellido ?? '').trim().split(RegExp(r'\s+'));
+    if (partes.isEmpty || partes.first.isEmpty) {
+      return (paterno: '', materno: '');
+    }
+    return (
+      paterno: partes.first,
+      materno: partes.length > 1 ? partes.sublist(1).join(' ') : '',
+    );
+  }
+
   /// Valida el formulario completo. Devuelve un mapa `campo → mensaje`.
   /// Un mapa vacío significa que todo está correcto.
   static Map<String, String> validar({
     required String? nombre,
     required String? apellido,
+    int? idParentesco,
     String? numeroDocumento,
     String? tipoDocumento,
     String? fechaNacimiento,
@@ -45,6 +70,9 @@ class ValidadorIntegrante {
     }
     if (apellido == null || apellido.trim().isEmpty) {
       errores['apellido'] = 'El apellido es obligatorio';
+    }
+    if (idParentesco == null) {
+      errores['idParentesco'] = 'Selecciona el parentesco';
     }
 
     final doc = (numeroDocumento ?? '').trim();
@@ -81,9 +109,11 @@ class ValidadorIntegrante {
     }
 
     if (fechaNacimiento != null && fechaNacimiento.trim().isNotEmpty) {
+      final fecha = DateTime.tryParse(fechaNacimiento.trim());
       final edad = _edadDesde(fechaNacimiento);
-      if (edad == null) {
-        errores['fechaNacimiento'] = 'La fecha de nacimiento no es válida';
+      if (fecha == null || edad == null || fecha.isAfter(DateTime.now())) {
+        errores['fechaNacimiento'] =
+            'La fecha de nacimiento no puede ser futura';
       } else if (edad > 120) {
         errores['fechaNacimiento'] = 'La fecha de nacimiento no es válida';
       }
@@ -122,31 +152,14 @@ class ValidadorIntegrante {
 class ValidadorNecesidad {
   const ValidadorNecesidad._();
 
-  /// `prioridad`: 1 Alta, 2 Media, 3 Baja.
-  static const Map<int, String> prioridadLabel = {
-    1: 'Alta',
-    2: 'Media',
-    3: 'Baja',
-  };
-
-  static Map<String, String> validar({
-    int? idCategoriaAyuda,
-    int? idArticulo,
-    double? cantidad,
-    int? prioridad,
-  }) {
+  /// Valida que la necesidad tenga categoría.
+  ///
+  /// El flujo RIDA registra **solo la categoría** de la necesidad; la cantidad,
+  /// la unidad y la prioridad las calcula el motor E1 en la web.
+  static Map<String, String> validar({int? idCategoriaAyuda}) {
     final errores = <String, String>{};
     if (idCategoriaAyuda == null) {
       errores['idCategoriaAyuda'] = 'Selecciona una categoría';
-    }
-    if (idArticulo == null) {
-      errores['idArticulo'] = 'Selecciona un artículo';
-    }
-    if (cantidad == null || cantidad <= 0) {
-      errores['cantidad'] = 'La cantidad debe ser mayor a 0';
-    }
-    if (prioridad == null || prioridad < 1 || prioridad > 3) {
-      errores['prioridad'] = 'La prioridad no es válida';
     }
     return errores;
   }
