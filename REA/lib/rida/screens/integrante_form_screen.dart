@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
+import '../models/catalogos.dart';
 import '../models/integrante.dart';
 import '../providers/auth_provider.dart';
 import '../providers/empadronamiento_provider.dart';
@@ -268,14 +269,7 @@ class _IntegranteFormularioState extends State<IntegranteFormulario> {
                 etiqueta: 'Tipo de documento de identidad',
                 valor: _tipoDocumento,
                 icono: Icons.badge,
-                items: ValidadorIntegrante.tiposDocumento
-                    .map(
-                      (t) => DropdownMenuItem(
-                        value: t,
-                        child: Text(_tipoTexto(t)),
-                      ),
-                    )
-                    .toList(),
+                items: _tiposDocumentoItems(catalogos.tiposDocumentoIdentidad),
                 onChanged: (v) =>
                     setState(() => _tipoDocumento = v ?? 'CARNET'),
               ),
@@ -495,15 +489,38 @@ class _IntegranteFormularioState extends State<IntegranteFormulario> {
     return anios == 1 ? 'Edad calculada: 1 año' : 'Edad calculada: $anios años';
   }
 
-  String _tipoTexto(String t) => switch (t) {
-    'CARNET' => 'Carnet',
-    'CI' => 'Cédula de identidad',
-    'DNI' => 'DNI',
-    'PASAPORTE' => 'Pasaporte',
-    'LIBRO' => 'Libro familiar',
-    'PARTIDA' => 'Partida de nacimiento',
-    _ => t,
-  };
+  List<DropdownMenuItem<String>> _tiposDocumentoItems(
+    List<ItemCatalogo> catalogo,
+  ) {
+    // Fuente principal: catálogo del API; fallback: lista provisional/local.
+    final fuente = catalogo.isNotEmpty
+        ? catalogo
+        : tiposDocumentoIdentidadProvisional;
+    final items = <DropdownMenuItem<String>>[];
+    final vistos = <String>{};
+    for (final it in fuente) {
+      final codigo = it.codigo.trim();
+      if (codigo.isEmpty || !vistos.add(codigo)) continue;
+      final nombre = it.nombre.trim();
+      items.add(
+        DropdownMenuItem<String>(
+          value: codigo,
+          child: Text(nombre.isEmpty ? codigo : nombre),
+        ),
+      );
+    }
+    // Si el registro trae un código que ya no está en el catálogo, lo mostramos
+    // para no romper la edición.
+    if (_tipoDocumento.isNotEmpty && !vistos.contains(_tipoDocumento)) {
+      items.add(
+        DropdownMenuItem<String>(
+          value: _tipoDocumento,
+          child: Text(_tipoDocumento),
+        ),
+      );
+    }
+    return items;
+  }
 
   Future<void> _guardar({bool volver = true}) async {
     final emp = context.read<EmpadronamientoProvider>();

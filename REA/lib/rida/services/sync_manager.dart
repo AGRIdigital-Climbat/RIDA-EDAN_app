@@ -31,9 +31,10 @@ class SyncResultado {
   bool get conErrores => errores.isNotEmpty;
 }
 
-/// Motor de sincronización manual.
+/// Motor de sincronización de la cola RIDA.
 ///
-/// **Nunca sube nada automáticamente**: solo cuando el usuario pulsa el botón.
+/// La subida se dispara automáticamente desde `RidaSyncProvider` cuando hay
+/// conexión y sesión; el botón de Perfil permite forzarla a mano.
 /// Separa borrados de altas/ediciones porque el endpoint `/sync` es un upsert
 /// idempotente por `*_off` y no sabe eliminar.
 class RidaSyncManager {

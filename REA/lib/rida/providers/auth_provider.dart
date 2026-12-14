@@ -1,4 +1,4 @@
-﻿import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../services/auth_service.dart' as app_auth;
 import '../config/app_roles.dart';
@@ -192,21 +192,26 @@ class RidaAuthProvider extends ChangeNotifier {
   /// entraron con la ruta antigua 404 y guardaron el catálogo vacío).
   /// Silencioso: sin red, no cambia nada. Devuelve `true` si trajeron datos.
   Future<bool> refrescarCatalogosNecesidades() async {
-    final (categorias, articulos) =
-        await RidaService.instance.descargarCatalogosNecesidades();
+    final (categorias, articulos) = await RidaService.instance
+        .descargarCatalogosNecesidades();
     if (categorias.isEmpty && articulos.isEmpty) return false;
     _catalogos = Catalogos(
       parentescos: _catalogos.parentescos,
       discapacidades: _catalogos.discapacidades,
       albergues: _catalogos.albergues,
+      tiposDocumentoIdentidad: _catalogos.tiposDocumentoIdentidad,
       estadosFormulario: _catalogos.estadosFormulario,
       estadosEvento: _catalogos.estadosEvento,
-      categoriasAyuda:
-          categorias.isNotEmpty ? categorias : _catalogos.categoriasAyuda,
-      articulosAyuda:
-          articulos.isNotEmpty ? articulos : _catalogos.articulosAyuda,
-      provisionales: _catalogos.provisionales
-          .difference({'categoriasAyuda', 'articulosAyuda'}),
+      categoriasAyuda: categorias.isNotEmpty
+          ? categorias
+          : _catalogos.categoriasAyuda,
+      articulosAyuda: articulos.isNotEmpty
+          ? articulos
+          : _catalogos.articulosAyuda,
+      provisionales: _catalogos.provisionales.difference({
+        'categoriasAyuda',
+        'articulosAyuda',
+      }),
     );
     notifyListeners();
     return true;

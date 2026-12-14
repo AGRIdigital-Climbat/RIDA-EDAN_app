@@ -622,7 +622,7 @@ class _AvisoPorSubir extends StatelessWidget {
               Expanded(
                 child: Text(
                   '$pendientes ${pendientes == 1 ? "cambio guardado" : "cambios guardados"} '
-                  'sin subir · Toca para sincronizar',
+                  'sin subir · Se enviarán automáticamente',
                   style: const TextStyle(
                     fontSize: 12.5,
                     height: 1.3,

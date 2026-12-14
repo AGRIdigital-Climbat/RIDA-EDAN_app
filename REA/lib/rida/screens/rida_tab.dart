@@ -11,12 +11,12 @@ import '../widgets/base.dart';
 import '../widgets/tarjetas.dart';
 import 'empadronamiento_screen.dart';
 
-/// Tab RIDA: **cola de EDAN aprobados por habilitar**.
+/// Tab **Por habilitar**: cola de EDAN aprobados pendientes de habilitación.
 ///
 /// Es la tarea pendiente del rol 6: el filtro por defecto es «Por habilitar» y
 /// se refresca cada vez que se entra a la pestaña. Los RIDA que ya se pueden
-/// empadronar viven en la pestaña principal («RIDAs»). El filtro segmentado
-/// queda disponible para revisar también los habilitados o todos.
+/// empadronar viven en la pestaña principal («Habilitados»). El filtro
+/// segmentado queda disponible para revisar también los habilitados o todos.
 /// Cada tarjeta es un solo destino, y el destino depende del estado del EDAN.
 class RidaTab extends StatelessWidget {
   const RidaTab({super.key});

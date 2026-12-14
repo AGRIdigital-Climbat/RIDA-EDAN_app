@@ -77,6 +77,7 @@ class ItemCatalogo {
         _entero(j['id_parentesco']) ??
         _entero(j['id_discapacidad']) ??
         _entero(j['id_cat_tipo_albergue']) ??
+        _entero(j['id_tipo_documento_identidad']) ??
         _entero(j['id_estado_formulario']) ??
         _entero(j['id_estado_evento']) ??
         _entero(j['id_categoria_ayuda']) ??
@@ -168,12 +169,32 @@ const List<ItemCatalogo> alberguesProvisional = [
   ItemCatalogo(id: 7, nombre: 'Otro', codigo: 'OTRO'),
 ];
 
+/// Fallback de `cat-tipo-documento-identidad`.
+///
+/// El API (openapi) siembra CARNET y CERTIFICADO; se incluyen también los
+/// códigos que la app aceptaba históricamente para no invalidar registros
+/// existentes cuando no hay red o el catálogo no está cacheado.
+const List<ItemCatalogo> tiposDocumentoIdentidadProvisional = [
+  ItemCatalogo(id: 1, nombre: 'Carnet de identidad', codigo: 'CARNET'),
+  ItemCatalogo(
+    id: 2,
+    nombre: 'Certificado de nacimiento',
+    codigo: 'CERTIFICADO',
+  ),
+  ItemCatalogo(id: 3, nombre: 'Cédula de identidad', codigo: 'CI'),
+  ItemCatalogo(id: 4, nombre: 'DNI', codigo: 'DNI'),
+  ItemCatalogo(id: 5, nombre: 'Pasaporte', codigo: 'PASAPORTE'),
+  ItemCatalogo(id: 6, nombre: 'Libro familiar', codigo: 'LIBRO'),
+  ItemCatalogo(id: 7, nombre: 'Partida de nacimiento', codigo: 'PARTIDA'),
+];
+
 /// Conjunto de catálogos descargados de la API.
 class Catalogos {
   const Catalogos({
     this.parentescos = const [],
     this.discapacidades = const [],
     this.albergues = const [],
+    this.tiposDocumentoIdentidad = const [],
     this.estadosFormulario = const [],
     this.estadosEvento = const [],
     this.categoriasAyuda = const [],
@@ -184,6 +205,7 @@ class Catalogos {
   final List<ItemCatalogo> parentescos;
   final List<ItemCatalogo> discapacidades;
   final List<ItemCatalogo> albergues;
+  final List<ItemCatalogo> tiposDocumentoIdentidad;
   final List<ItemCatalogo> estadosFormulario;
   final List<ItemCatalogo> estadosEvento;
   final List<ItemCatalogo> categoriasAyuda;

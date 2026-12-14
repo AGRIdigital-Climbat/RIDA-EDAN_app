@@ -45,12 +45,19 @@ class _RidaEntryState extends State<RidaEntry> {
       await RidaConnectivityProvider.instance.inicializar();
       await RidaSyncProvider.instance.inicializar();
       await RidaAuthProvider.instance.inicializar();
+      RidaSyncProvider.instance.autoHabilitado =
+          RidaAuthProvider.instance.estado == EstadoSesion.autenticado;
     });
   }
 
-  /// Redirige al selector únicamente cuando el estado `sinSesion` es real
-  /// (la inicialización ya terminó sin sesión, hubo logout o expiró el token).
+  /// Ajusta la subida automática al ciclo de sesión y redirige al selector
+  /// únicamente cuando el estado `sinSesion` es real (la inicialización ya
+  /// terminó sin sesión, hubo logout o expiró el token).
   void _alCambiarEstadoSesion() {
+    // Solo se sube automáticamente con la sesión lista: ni durante la
+    // descarga inicial ni después del logout.
+    RidaSyncProvider.instance.autoHabilitado =
+        RidaAuthProvider.instance.estado == EstadoSesion.autenticado;
     if (!mounted || _redirigido) return;
     if (RidaAuthProvider.instance.estado != EstadoSesion.sinSesion) return;
     _redirigido = true;
@@ -65,6 +72,9 @@ class _RidaEntryState extends State<RidaEntry> {
 
   @override
   void dispose() {
+    // Al salir de RIDA no quedan subidas automáticas activas; se retoman al
+    // volver a entrar (el contador y la cola persisten en SQLite).
+    RidaSyncProvider.instance.autoHabilitado = false;
     if (RidaSyncProvider.instance.alTerminar == _refrescarTrasSincronizar) {
       RidaSyncProvider.instance.alTerminar = null;
     }

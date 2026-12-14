@@ -18,20 +18,20 @@ import 'rida_tab.dart';
 /// Contenedor principal con navegación inferior.
 ///
 /// Cuatro pestañas, en el orden en que se usan en el día a día:
-/// **RIDAs** (los habilitados, donde se empadrona) → **RIDA** (la cola de EDAN
-/// por habilitar) → **Buscar** (control de duplicados) → **Perfil**
-/// (sincronización y salida).
+/// **Habilitados** (los RIDA habilitados, donde se empadrona) → **Por
+/// habilitar** (la cola de EDAN pendiente) → **Buscar** (control de
+/// duplicados) → **Perfil** (sincronización y salida).
 ///
 /// El shell también es el encargado de mantener las listas al día sin que el
-/// usuario recargue a mano: refresca al entrar a la pestaña RIDA, al recuperar
-/// la conexión y al volver la app a primer plano.
+/// usuario recargue a mano: refresca al entrar a la pestaña Por habilitar, al
+/// recuperar la conexión y al volver la app a primer plano.
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
 
   static const _pestanas = [
-    _Pestana('RIDAs', Icons.groups_outlined, Icons.groups),
+    _Pestana('Habilitados', Icons.groups_outlined, Icons.groups),
     _Pestana(
-      'RIDA',
+      'Por habilitar',
       Icons.playlist_add_check_outlined,
       Icons.playlist_add_check,
     ),
@@ -109,6 +109,9 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(RidaProvider.instance.autoRefrescar());
+      // Si quedaron cambios sin subir (por ejemplo, la app se cerró sin red),
+      // al volver a primer plano se reintenta la subida automática.
+      RidaSyncProvider.instance.programarAutoSync();
     }
   }
 

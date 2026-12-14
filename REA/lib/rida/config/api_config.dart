@@ -1,4 +1,4 @@
-﻿import '../../config/api_config.dart' as app;
+import '../../config/api_config.dart' as app;
 
 /// Configuración de la API RIDA - usa el mismo servidor que AppREA (EDAN).
 class ApiConfig {
@@ -43,6 +43,8 @@ class ApiConfig {
       '$ridaEndpoint/empadronamiento/cat-tipo-discapacidad';
   static String get catAlbergueEndpoint =>
       '$ridaEndpoint/empadronamiento/cat-tipo-albergue';
+  static String get catTipoDocumentoIdentidadEndpoint =>
+      '$ridaEndpoint/empadronamiento/cat-tipo-documento-identidad';
   static String get catEstadoFormularioEndpoint =>
       '$ridaEndpoint/cat-estado-formulario/all';
 
@@ -61,8 +63,7 @@ class ApiConfig {
       '$necesidadesEndpoint/cat-articulos';
   static String get necesidadPorIdEndpoint =>
       '$necesidadesEndpoint/necesidades';
-  static String get necesidadesSyncEndpoint =>
-      '$necesidadesEndpoint/sync';
+  static String get necesidadesSyncEndpoint => '$necesidadesEndpoint/sync';
   static String necesidadesDeFamiliaEndpoint(int idFamilia) =>
       '$necesidadesEndpoint/familias/$idFamilia/necesidades';
 

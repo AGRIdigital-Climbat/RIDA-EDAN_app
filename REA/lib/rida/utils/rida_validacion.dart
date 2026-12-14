@@ -7,8 +7,13 @@ class ValidadorIntegrante {
   const ValidadorIntegrante._();
 
   /// Tipos de documento aceptados por la API.
+  ///
+  /// La fuente de verdad es el catálogo `cat-tipo-documento-identidad`; esta
+  /// lista queda como respaldo/validación offline y para compatibilidad con
+  /// registros históricos.
   static const List<String> tiposDocumento = [
     'CARNET',
+    'CERTIFICADO',
     'CI',
     'DNI',
     'PASAPORTE',
@@ -29,10 +34,8 @@ class ValidadorIntegrante {
   ///
   /// Ignora mayúsculas, espacios, guiones y puntos: "1.234.567 LP" y
   /// "1234567lp" se consideran el mismo documento.
-  static String normalizarDocumento(String? documento) => (documento ?? '')
-      .trim()
-      .toUpperCase()
-      .replaceAll(RegExp(r'[\s\-.]'), '');
+  static String normalizarDocumento(String? documento) =>
+      (documento ?? '').trim().toUpperCase().replaceAll(RegExp(r'[\s\-.]'), '');
 
   /// Separa un apellido completo en paterno y materno.
   ///

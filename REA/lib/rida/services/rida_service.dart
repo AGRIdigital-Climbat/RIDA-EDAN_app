@@ -82,6 +82,11 @@ class RidaService {
       ApiConfig.catAlbergueEndpoint,
       alberguesProvisional,
     );
+    final tiposDocumentoIdentidad = await cargar(
+      'tiposDocumentoIdentidad',
+      ApiConfig.catTipoDocumentoIdentidadEndpoint,
+      tiposDocumentoIdentidadProvisional,
+    );
     final estadosFormulario = await cargar(
       'estadosFormulario',
       ApiConfig.catEstadoFormularioEndpoint,
@@ -102,6 +107,7 @@ class RidaService {
       parentescos: parentescos,
       discapacidades: discapacidades,
       albergues: albergues,
+      tiposDocumentoIdentidad: tiposDocumentoIdentidad,
       estadosFormulario: estadosFormulario,
       estadosEvento: estadosEvento,
       categoriasAyuda: categorias,
@@ -155,6 +161,7 @@ class RidaService {
     parentescos: await _db.leerCatalogo('parentescos'),
     discapacidades: await _db.leerCatalogo('discapacidades'),
     albergues: await _db.leerCatalogo('albergues'),
+    tiposDocumentoIdentidad: await _db.leerCatalogo('tiposDocumentoIdentidad'),
     estadosFormulario: await _db.leerCatalogo('estadosFormulario'),
     estadosEvento: await _db.leerCatalogo('estadosEvento'),
     categoriasAyuda: await _db.leerCatalogo('categoriasAyuda'),
