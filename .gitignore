@@ -14,3 +14,11 @@ desktop.ini
 
 # -- Binarios de instalador (artefactos, no fuente) --
 REA/dist/
+
+# -- Datos sensibles / tokens / pruebas locales (no commitear) --
+REA/tok*.txt
+REA/test_*.json
+REA/*token*.txt
+test_*.ps1
+test_payload.json
+test_response.json

@@ -45,7 +45,7 @@ post_install do |installer|
     # instala vía CocoaPods (con Swift Package Manager los macros se derivan
     # automáticamente de las claves NS*UsageDescription del Info.plist).
     # Permisos usados por la app: cámara, micrófono, reconocimiento de voz,
-    # fotos, ubicación y notificaciones.
+    # fotos y ubicación. (Notificaciones no se usan.)
     target.build_configurations.each do |config|
       config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= [
         '$(inherited)',
@@ -54,7 +54,6 @@ post_install do |installer|
         'PERMISSION_SPEECH_RECOGNIZER=1',
         'PERMISSION_PHOTOS=1',
         'PERMISSION_LOCATION=1',
-        'PERMISSION_NOTIFICATIONS=1',
       ]
     end
   end

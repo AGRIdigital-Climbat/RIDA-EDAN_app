@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AppColors {
   // EDAN Primary - Rojo Alerta
@@ -110,14 +109,12 @@ class Palettes {
 class PaletteScope extends InheritedWidget {
   final ToolPalette palette;
 
-  const PaletteScope({
-    super.key,
-    required this.palette,
-    required super.child,
-  });
+  const PaletteScope({super.key, required this.palette, required super.child});
 
   static ToolPalette of(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<PaletteScope>()?.palette ??
+    return context
+            .dependOnInheritedWidgetOfExactType<PaletteScope>()
+            ?.palette ??
         Palettes.edan;
   }
 
@@ -138,7 +135,8 @@ class AppTheme {
         surface: palette.background,
       ),
       scaffoldBackgroundColor: palette.background,
-      textTheme: GoogleFonts.robotoTextTheme(),
+      // Se usa la tipografía del sistema (Roboto en Android, SF en iOS) para
+      // evitar descargas en tiempo de ejecución y fallos offline (App Store #12).
       appBarTheme: AppBarTheme(
         backgroundColor: palette.primary,
         foregroundColor: Colors.white,
@@ -154,9 +152,7 @@ class AppTheme {
         color: AppColors.card,
         elevation: 2,
         shadowColor: Colors.black.withValues(alpha: 0.1),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -166,10 +162,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -201,7 +194,10 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: palette.primary, width: 2),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: palette.primary,

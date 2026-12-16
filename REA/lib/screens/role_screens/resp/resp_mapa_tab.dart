@@ -87,7 +87,9 @@ class RespMapaTabState extends State<RespMapaTab>
         final db = DatabaseHelper.instance;
         localidades = await db.getLocalidades(userId);
       }
-      final visibles = localidades.where((l) => !l.pendienteEliminacion).toList();
+      final visibles = localidades
+          .where((l) => !l.pendienteEliminacion)
+          .toList();
       // Diseño limpio: hidratar secciones + fotos desde tablas V2 (igual que
       // el preview). Cubre fotos de otra sesión o bajadas por el pull, que no
       // vienen en el snapshot en memoria.
@@ -231,8 +233,10 @@ class RespMapaTabState extends State<RespMapaTab>
             final uuidCasa = v.uuidRegistro;
             if (uuidCasa != null && uuidCasa.isNotEmpty) {
               try {
-                fotosCasa = await EdanStoreV2.instance
-                    .cargarFotosDeEntidad('vivienda', uuidCasa);
+                fotosCasa = await EdanStoreV2.instance.cargarFotosDeEntidad(
+                  'vivienda',
+                  uuidCasa,
+                );
               } catch (_) {}
             }
             _agregarSeccion(
@@ -585,7 +589,8 @@ class RespMapaTabState extends State<RespMapaTab>
     // "north latitude can't be bigger than 90.0: NaN" y
     // "Infinity or NaN toInt" (lo reconoce su propio camera_fit.dart). En ese
     // caso se usa centro+zoom explícitos y NO se hace CameraFit.
-    final polygonOk = polygonBounds != null &&
+    final polygonOk =
+        polygonBounds != null &&
         polygonBounds.center.latitude.isFinite &&
         polygonBounds.center.longitude.isFinite;
     LatLngBounds? fitBounds;
@@ -620,7 +625,7 @@ class RespMapaTabState extends State<RespMapaTab>
     // de nivel). Ambos exigen atribución: se muestra sobre el mapa.
     final streetTileLayer = TileLayer(
       urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      userAgentPackageName: 'com.climbat.edan',
+      userAgentPackageName: 'net.climbat.rea',
       keepBuffer: 4,
       tileDimension: 256,
       maxZoom: 19,
@@ -628,7 +633,7 @@ class RespMapaTabState extends State<RespMapaTab>
 
     final terrainTileLayer = TileLayer(
       urlTemplate: 'https://tile.opentopomap.org/{z}/{x}/{y}.png',
-      userAgentPackageName: 'com.climbat.edan',
+      userAgentPackageName: 'net.climbat.rea',
       keepBuffer: 4,
       tileDimension: 256,
       maxZoom: 17,
@@ -799,8 +804,7 @@ class RespMapaTabState extends State<RespMapaTab>
                         : '© OpenStreetMap contributors',
                     style: TextStyle(
                       fontSize: 8.5,
-                      color:
-                          AppColors.textSecondary.withValues(alpha: 0.9),
+                      color: AppColors.textSecondary.withValues(alpha: 0.9),
                     ),
                   ),
                 ),
@@ -1390,189 +1394,209 @@ class _PuntoSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.divider,
-                borderRadius: BorderRadius.circular(2),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.divider,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: punto.color.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: punto.color.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(punto.icon, color: punto.color, size: 20),
                 ),
-                child: Icon(punto.icon, color: punto.color, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      punto.localidad,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        punto.localidad,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      const SizedBox(height: 2),
+                      Text(
+                        punto.seccion,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (punto.usuarioNombre != null || punto.tipoEvento != null) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  if (punto.usuarioNombre != null) ...[
+                    const Icon(
+                      Icons.person_outline,
+                      size: 14,
+                      color: AppColors.textSecondary,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(width: 4),
                     Text(
-                      punto.seccion,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: primary,
+                      punto.usuarioNombre!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
-                ),
+                  if (punto.usuarioNombre != null && punto.tipoEvento != null)
+                    const Text(
+                      ' · ',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  if (punto.tipoEvento != null) ...[
+                    const Icon(
+                      Icons.bolt_outlined,
+                      size: 14,
+                      color: AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      punto.tipoEvento!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
-          ),
-          if (punto.usuarioNombre != null || punto.tipoEvento != null) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                if (punto.usuarioNombre != null) ...[
-                  const Icon(Icons.person_outline, size: 14, color: AppColors.textSecondary),
-                  const SizedBox(width: 4),
-                  Text(
-                    punto.usuarioNombre!,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                  ),
-                ],
-                if (punto.usuarioNombre != null && punto.tipoEvento != null)
-                  const Text(' · ', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                if (punto.tipoEvento != null) ...[
-                  const Icon(Icons.bolt_outlined, size: 14, color: AppColors.textSecondary),
-                  const SizedBox(width: 4),
-                  Text(
-                    punto.tipoEvento!,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                  ),
-                ],
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.divider),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.gps_fixed, size: 16, color: punto.color),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${punto.lat.toStringAsFixed(6)}, '
-                    '${punto.lon.toStringAsFixed(6)}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (punto.datos.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Container(
-              width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: AppColors.background,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppColors.divider),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: punto.datos.entries.map((e) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 110,
-                          child: Text(
-                            e.key,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: primary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            e.value,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-          ],
-          if (punto.fotos.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Fotos (${punto.fotos.length})',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 110,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: punto.fotos.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final foto = punto.fotos[index];
-                  return GestureDetector(
-                    onTap: () => onVerFoto(foto),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: SizedBox(
-                        width: 110,
-                        child: _FotoThumb(foto: foto, punto: punto),
+              child: Row(
+                children: [
+                  Icon(Icons.gps_fixed, size: 16, color: punto.color),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${punto.lat.toStringAsFixed(6)}, '
+                      '${punto.lon.toStringAsFixed(6)}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                  );
-                },
+                  ),
+                ],
               ),
             ),
+            if (punto.datos.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.divider),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: punto.datos.entries.map((e) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 110,
+                            child: Text(
+                              e.key,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              e.value,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+            if (punto.fotos.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Fotos (${punto.fotos.length})',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 110,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: punto.fotos.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final foto = punto.fotos[index];
+                    return GestureDetector(
+                      onTap: () => onVerFoto(foto),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox(
+                          width: 110,
+                          child: _FotoThumb(foto: foto, punto: punto),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ],
-        ],
-       ),
+        ),
       ),
     );
   }

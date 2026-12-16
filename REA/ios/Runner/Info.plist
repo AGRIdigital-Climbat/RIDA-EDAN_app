@@ -70,8 +70,6 @@
 	<string>Se necesita acceso a la galería para adjuntar fotos de evidencia.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Se utiliza tu ubicación para geolocalizar automáticamente el reporte del evento.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Se utiliza tu ubicación para registrar la ubicación precisa del evento adverso.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Se requiere acceso al micrófono para el asistente de llenado por voz del formulario EDAN.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

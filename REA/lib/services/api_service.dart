@@ -17,7 +17,6 @@ import 'sync_debug_config.dart';
 import 'sync_debug_collector.dart';
 import 'auth_service.dart';
 
-
 /// Estado de result de un DELETE de ítem de sección.
 enum SeccionDeleteStatus { success, notFound, error }
 
@@ -100,8 +99,10 @@ class ApiService {
   }
 
   static String traducirError(Object e) {
-    if (e is SocketException) return 'Sin conexión a internet. Verifica tu red.';
-    if (e is TimeoutException) return 'Tiempo de espera agotado. Intenta de nuevo.';
+    if (e is SocketException)
+      return 'Sin conexión a internet. Verifica tu red.';
+    if (e is TimeoutException)
+      return 'Tiempo de espera agotado. Intenta de nuevo.';
     if (e is http.ClientException) return 'Error de conexión con el servidor.';
     if (e is FormatException) return 'Respuesta inválida del servidor.';
     return e.toString().replaceFirst('Exception: ', '');
@@ -119,7 +120,10 @@ class ApiService {
       return body;
     } else {
       throw Exception(
-        body['detail'] ?? body['message'] ?? body['error'] ?? 'Error ${response.statusCode}',
+        body['detail'] ??
+            body['message'] ??
+            body['error'] ??
+            'Error ${response.statusCode}',
       );
     }
   }
@@ -132,7 +136,8 @@ class ApiService {
       return data.map((json) => Map<String, dynamic>.from(json)).toList();
     }
     if (data is Map) {
-      final items = data['items'] ??
+      final items =
+          data['items'] ??
           data['localidades'] ??
           data['results'] ??
           data['data'];
@@ -144,18 +149,15 @@ class ApiService {
   }
 
   Future<TokenResponse> login(String usuario, String contrasena) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.post(
+    final response = await _requestWithRetry(
+      () => LogHttp.post(
         Uri.parse('${ApiConfig.authEndpoint}/login'),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
         },
-        body: jsonEncode({
-          'usuario': usuario,
-          'contrasena': contrasena,
-        }),
-      ).timeout(const Duration(seconds: 15))
+        body: jsonEncode({'usuario': usuario, 'contrasena': contrasena}),
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return TokenResponse.fromJson(body);
@@ -207,8 +209,8 @@ class ApiService {
     required int idMunicipio,
     required String comunidad,
   }) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.post(
+    final response = await _requestWithRetry(
+      () => LogHttp.post(
         Uri.parse('${ApiConfig.authEndpoint}/verificar-identidad'),
         headers: {
           'Content-Type': 'application/json',
@@ -222,7 +224,7 @@ class ApiService {
           'id_municipio': idMunicipio,
           'comunidad': comunidad.trim().toLowerCase(),
         }),
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     final data = body['data'] as Map<String, dynamic>;
@@ -233,8 +235,8 @@ class ApiService {
     required int idUsuario,
     required String nuevaContrasena,
   }) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.post(
+    final response = await _requestWithRetry(
+      () => LogHttp.post(
         Uri.parse('${ApiConfig.authEndpoint}/cambiar-contrasena'),
         headers: {
           'Content-Type': 'application/json',
@@ -244,37 +246,40 @@ class ApiService {
           'id_usuario': idUsuario,
           'nueva_contrasena': nuevaContrasena,
         }),
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     await _handleResponse(response);
   }
 
   Future<List<Departamento>> getDepartamentos() async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.sharedEndpoint}/departamentos'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
-    return _extractDataList(body)
-        .map((json) => Departamento.fromJson(json))
-        .toList();
+    return _extractDataList(
+      body,
+    ).map((json) => Departamento.fromJson(json)).toList();
   }
 
   Future<List<Provincia>> getProvincias({int? idDepartamento}) async {
     final uri = idDepartamento != null
         ? Uri.parse(
-            '${ApiConfig.sharedEndpoint}/provincias?id_departamento=$idDepartamento')
+            '${ApiConfig.sharedEndpoint}/provincias?id_departamento=$idDepartamento',
+          )
         : Uri.parse('${ApiConfig.sharedEndpoint}/provincias');
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(uri, headers: _headers)
-          .timeout(const Duration(seconds: 10))
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
+        uri,
+        headers: _headers,
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
-    return _extractDataList(body)
-        .map((json) => Provincia.fromJson(json))
-        .toList();
+    return _extractDataList(
+      body,
+    ).map((json) => Provincia.fromJson(json)).toList();
   }
 
   Future<List<Municipio>> getMunicipios({
@@ -285,24 +290,26 @@ class ApiService {
     if (idProvincia != null) params.add('id_provincia=$idProvincia');
     if (idDepartamento != null) params.add('id_departamento=$idDepartamento');
     final queryString = params.isNotEmpty ? '?${params.join('&')}' : '';
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.sharedEndpoint}/municipios$queryString'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
-    return _extractDataList(body)
-        .map((json) => Municipio.fromJson(json))
-        .toList();
+    return _extractDataList(
+      body,
+    ).map((json) => Municipio.fromJson(json)).toList();
   }
 
   Future<Map<String, dynamic>> getMunicipioGeojson(int idMunicipio) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
-        Uri.parse('${ApiConfig.sharedEndpoint}/municipios/$idMunicipio/geojson'),
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
+        Uri.parse(
+          '${ApiConfig.sharedEndpoint}/municipios/$idMunicipio/geojson',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     return _handleResponse(response);
   }
@@ -322,50 +329,63 @@ class ApiService {
         esErrorEsperado: true,
       ).timeout(const Duration(seconds: 30));
       sw.stop();
-      debugPrint('[downloadImage] status=${response.statusCode} '
-          'bytes=${response.bodyBytes.length}');
+      debugPrint(
+        '[downloadImage] status=${response.statusCode} '
+        'bytes=${response.bodyBytes.length}',
+      );
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final file = File(savePath);
         await file.parent.create(recursive: true);
         await file.writeAsBytes(response.bodyBytes);
         if (kSyncDebugMode) {
-          SyncDebugCollector.instance.add(SyncApiEntry(
-            fase: SyncDebugCollector.instance.currentPhase,
-            metodo: 'GET',
-            endpoint: url,
-            responseBody: {'bytes': response.bodyBytes.length, 'savedTo': savePath.split('/').last},
-            statusCode: response.statusCode,
-            duracion: sw.elapsed,
-            fotos: [serverPath.split('/').last],
-          ));
+          SyncDebugCollector.instance.add(
+            SyncApiEntry(
+              fase: SyncDebugCollector.instance.currentPhase,
+              metodo: 'GET',
+              endpoint: url,
+              responseBody: {
+                'bytes': response.bodyBytes.length,
+                'savedTo': savePath.split('/').last,
+              },
+              statusCode: response.statusCode,
+              duracion: sw.elapsed,
+              fotos: [serverPath.split('/').last],
+            ),
+          );
         }
         return savePath;
       }
-      debugPrint('[downloadImage] Error ${response.statusCode}: '
-          '${response.body.substring(0, response.body.length.clamp(0, 200))}');
+      debugPrint(
+        '[downloadImage] Error ${response.statusCode}: '
+        '${response.body.substring(0, response.body.length.clamp(0, 200))}',
+      );
       if (kSyncDebugMode) {
-        SyncDebugCollector.instance.add(SyncApiEntry(
-          fase: SyncDebugCollector.instance.currentPhase,
-          metodo: 'GET',
-          endpoint: url,
-          statusCode: response.statusCode,
-          duracion: sw.elapsed,
-          error: 'HTTP ${response.statusCode}',
-          fotos: [serverPath.split('/').last],
-        ));
+        SyncDebugCollector.instance.add(
+          SyncApiEntry(
+            fase: SyncDebugCollector.instance.currentPhase,
+            metodo: 'GET',
+            endpoint: url,
+            statusCode: response.statusCode,
+            duracion: sw.elapsed,
+            error: 'HTTP ${response.statusCode}',
+            fotos: [serverPath.split('/').last],
+          ),
+        );
       }
       return null;
     } catch (e) {
       debugPrint('[downloadImage] Exception: $e');
       if (kSyncDebugMode) {
-        SyncDebugCollector.instance.add(SyncApiEntry(
-          fase: SyncDebugCollector.instance.currentPhase,
-          metodo: 'GET',
-          endpoint: '${ApiConfig.baseUrl}/upload/descargar/...',
-          duracion: null,
-          error: e.toString(),
-          fotos: [serverPath.split('/').last],
-        ));
+        SyncDebugCollector.instance.add(
+          SyncApiEntry(
+            fase: SyncDebugCollector.instance.currentPhase,
+            metodo: 'GET',
+            endpoint: '${ApiConfig.baseUrl}/upload/descargar/...',
+            duracion: null,
+            error: e.toString(),
+            fotos: [serverPath.split('/').last],
+          ),
+        );
       }
       return null;
     }
@@ -395,8 +415,11 @@ class ApiService {
   }) async {
     final queryParams = <String>[];
     if (idMunicipio != null) queryParams.add('id_municipio=$idMunicipio');
-    if (comunidad != null && comunidad.isNotEmpty) queryParams.add('comunidad=$comunidad');
-    final queryString = queryParams.isNotEmpty ? '?${queryParams.join('&')}' : '';
+    if (comunidad != null && comunidad.isNotEmpty)
+      queryParams.add('comunidad=$comunidad');
+    final queryString = queryParams.isNotEmpty
+        ? '?${queryParams.join('&')}'
+        : '';
 
     Future<http.Response> doUpload() async {
       final request = http.MultipartRequest(
@@ -410,13 +433,17 @@ class ApiService {
       request.headers['Accept'] = 'application/json';
 
       final contentType = _getImageContentType(filePath);
-      request.files.add(await http.MultipartFile.fromPath(
-        'file',
-        filePath,
-        contentType: MediaType.parse(contentType),
-      ));
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          'file',
+          filePath,
+          contentType: MediaType.parse(contentType),
+        ),
+      );
 
-      final streamedResponse = await LogHttp.sendMultipart(request).timeout(const Duration(seconds: 30));
+      final streamedResponse = await LogHttp.sendMultipart(
+        request,
+      ).timeout(const Duration(seconds: 30));
       return http.Response.fromStream(streamedResponse);
     }
 
@@ -438,8 +465,10 @@ class ApiService {
     double? lat,
     double? lon,
   }) async {
-    assert(files.length == idSecciones.length,
-        'files e idSecciones deben tener la misma longitud');
+    assert(
+      files.length == idSecciones.length,
+      'files e idSecciones deben tener la misma longitud',
+    );
 
     final sw = Stopwatch()..start();
     final allPaths = <String, String>{};
@@ -469,13 +498,16 @@ class ApiService {
         }
 
         final contentType = _getImageContentType(filePath);
-        request.files.add(await http.MultipartFile.fromPath(
-          'file',
-          filePath,
-          contentType: MediaType.parse(contentType),
-        ));
-        final streamedResponse =
-            await LogHttp.sendMultipart(request).timeout(const Duration(seconds: 60));
+        request.files.add(
+          await http.MultipartFile.fromPath(
+            'file',
+            filePath,
+            contentType: MediaType.parse(contentType),
+          ),
+        );
+        final streamedResponse = await LogHttp.sendMultipart(
+          request,
+        ).timeout(const Duration(seconds: 60));
         return http.Response.fromStream(streamedResponse);
       }
 
@@ -495,105 +527,117 @@ class ApiService {
 
     sw.stop();
     if (kSyncDebugMode) {
-      SyncDebugCollector.instance.add(SyncApiEntry(
-        fase: SyncDebugCollector.instance.currentPhase,
-        metodo: 'POST',
-        endpoint: '${ApiConfig.baseUrl}/upload',
-        requestBodyRaw: 'multipart: ${files.length} archivos, '
-            'id_secciones=[${idSecciones.join(", ")}], id_local=$idLocal',
-        responseBody: {'paths': allPaths},
-        statusCode: 200,
-        duracion: sw.elapsed,
-        fotos: files.map((f) => f.split('/').last).toList(),
-        localidadId: idLocal,
-      ));
+      SyncDebugCollector.instance.add(
+        SyncApiEntry(
+          fase: SyncDebugCollector.instance.currentPhase,
+          metodo: 'POST',
+          endpoint: '${ApiConfig.baseUrl}/upload',
+          requestBodyRaw:
+              'multipart: ${files.length} archivos, '
+              'id_secciones=[${idSecciones.join(", ")}], id_local=$idLocal',
+          responseBody: {'paths': allPaths},
+          statusCode: 200,
+          duracion: sw.elapsed,
+          fotos: files.map((f) => f.split('/').last).toList(),
+          localidadId: idLocal,
+        ),
+      );
     }
     return allPaths;
   }
 
   Future<List<TipoEvento>> getTiposEvento() async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanEndpoint}/tipo-evento'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
-    return _extractDataList(body)
-        .map((json) => TipoEvento.fromJson(json))
-        .toList();
+    return _extractDataList(
+      body,
+    ).map((json) => TipoEvento.fromJson(json)).toList();
   }
 
   Future<List<Cultivo>> getCultivos() async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.sharedEndpoint}/cultivos'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
-    return _extractDataList(body)
-        .map((json) => Cultivo.fromJson(json))
-        .toList();
+    return _extractDataList(
+      body,
+    ).map((json) => Cultivo.fromJson(json)).toList();
   }
 
   Future<List<PecuarioGrupo>> getPecuarioGrupos() async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.sharedEndpoint}/pecuario'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
-    return _extractDataList(body)
-        .map((json) => PecuarioGrupo.fromJson(json))
-        .toList();
+    return _extractDataList(
+      body,
+    ).map((json) => PecuarioGrupo.fromJson(json)).toList();
   }
 
   Future<List<GrupoVulnerableCatalogo>> getGruposVulnerables() async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanEndpoint}/grupo-vulnerable'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
-    return _extractDataList(body)
-        .map((json) => GrupoVulnerableCatalogo.fromJson(json))
-        .toList();
+    return _extractDataList(
+      body,
+    ).map((json) => GrupoVulnerableCatalogo.fromJson(json)).toList();
   }
 
   Future<List<GrupoEtarioCatalogo>> getGruposEtarios() async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanEndpoint}/grupo-etario'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
-    return _extractDataList(body)
-        .map((json) => GrupoEtarioCatalogo.fromJson(json))
-        .toList();
+    return _extractDataList(
+      body,
+    ).map((json) => GrupoEtarioCatalogo.fromJson(json)).toList();
   }
 
-  Future<List<Usuario>> getUsuarios({bool soloActivos = true, int? idMunicipio, int? idRol}) async {
+  Future<List<Usuario>> getUsuarios({
+    bool soloActivos = true,
+    int? idMunicipio,
+    int? idRol,
+  }) async {
     final queryParams = <String>[];
     if (idMunicipio != null) queryParams.add('id_municipio=$idMunicipio');
     if (idRol != null) queryParams.add('id_rol=$idRol');
     queryParams.add('skip=0');
     queryParams.add('limit=50');
-    
-    final uri = Uri.parse('${ApiConfig.usuariosEndpoint}?${queryParams.join('&')}');
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(uri, headers: _headers).timeout(const Duration(seconds: 10))
+
+    final uri = Uri.parse(
+      '${ApiConfig.usuariosEndpoint}?${queryParams.join('&')}',
+    );
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
+        uri,
+        headers: _headers,
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
     final data = body['data'];
     final list = data is List
         ? data
         : data is Map
-            ? (data['items'] ?? data['results'] ?? <dynamic>[])
-            : <dynamic>[];
+        ? (data['items'] ?? data['results'] ?? <dynamic>[])
+        : <dynamic>[];
     final usuarios = (list as List)
         .map((json) => Usuario.fromJson(json as Map<String, dynamic>))
         .toList();
@@ -617,8 +661,8 @@ class ApiService {
     int? idMunicipio,
     int idRol = 8,
   }) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.post(
+    final response = await _requestWithRetry(
+      () => LogHttp.post(
         Uri.parse(ApiConfig.usuariosEndpoint),
         headers: _headers,
         body: jsonEncode({
@@ -636,7 +680,7 @@ class ApiService {
           'id_rol': idRol,
           'activo': true,
         }),
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     final data = body['data'];
@@ -647,17 +691,18 @@ class ApiService {
   }
 
   Future<Usuario> getUsuario(int id) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.usuariosEndpoint}/$id'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
     return Usuario.fromJson(body['data']);
   }
 
-  Future<Usuario> updateUsuario(int id, {
+  Future<Usuario> updateUsuario(
+    int id, {
     String? nombre,
     String? celular,
     String? comunidad,
@@ -677,15 +722,28 @@ class ApiService {
     if (idProvincia != null) data['id_provincia'] = idProvincia;
     if (idMunicipio != null) data['id_municipio'] = idMunicipio;
 
-    final response = await _requestWithRetry(() =>
-      LogHttp.put(
+    final response = await _requestWithRetry(
+      () => LogHttp.put(
         Uri.parse('${ApiConfig.usuariosEndpoint}/$id'),
         headers: _headers,
         body: jsonEncode(data),
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return Usuario.fromJson(body['data']);
+  }
+
+  /// Solicita la eliminación de la cuenta propia (App Store / privacidad).
+  /// El backend debe borrar/anonymizar la cuenta y responder 200.
+  /// Endpoint esperado: DELETE /auth/mi-cuenta (ajustar si el backend usa otra ruta).
+  Future<void> eliminarMiCuenta() async {
+    final response = await _requestWithRetry(
+      () => LogHttp.delete(
+        Uri.parse('${ApiConfig.authEndpoint}/mi-cuenta'),
+        headers: _headers,
+      ).timeout(const Duration(seconds: 20)),
+    );
+    await _handleResponse(response);
   }
 
   // ========== EDAN ENDPOINTS ==========
@@ -705,12 +763,12 @@ class ApiService {
     if (idEstado != null) params.add('id_estado=$idEstado');
     if (sincronizado != null) params.add('sincronizado=$sincronizado');
     if (esBorrador != null) params.add('es_borrador=$esBorrador');
-    
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanEndpoint}/?${params.join('&')}'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
@@ -730,57 +788,60 @@ class ApiService {
       'limit=$limit',
       'id_municipio=$idMunicipio',
     ];
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanEndpoint}/?${params.join('&')}'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 30))
+      ).timeout(const Duration(seconds: 30)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
   }
 
   Future<Map<String, dynamic>> getEdanById(int id) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanEndpoint}/$id'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data']);
   }
 
   Future<Map<String, dynamic>> createEdan(Map<String, dynamic> edan) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.post(
+    final response = await _requestWithRetry(
+      () => LogHttp.post(
         Uri.parse('${ApiConfig.edanEndpoint}/'),
         headers: _headers,
         body: jsonEncode(edan),
-      ).timeout(const Duration(seconds: 20))
+      ).timeout(const Duration(seconds: 20)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data']);
   }
 
-  Future<Map<String, dynamic>> updateEdan(int id, Map<String, dynamic> edan) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.put(
+  Future<Map<String, dynamic>> updateEdan(
+    int id,
+    Map<String, dynamic> edan,
+  ) async {
+    final response = await _requestWithRetry(
+      () => LogHttp.put(
         Uri.parse('${ApiConfig.edanEndpoint}/$id'),
         headers: _headers,
         body: jsonEncode(edan),
-      ).timeout(const Duration(seconds: 20))
+      ).timeout(const Duration(seconds: 20)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data']);
   }
 
   Future<void> deleteEdan(int id, {bool permanente = false}) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.delete(
+    final response = await _requestWithRetry(
+      () => LogHttp.delete(
         Uri.parse('${ApiConfig.edanEndpoint}/$id?permanente=$permanente'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     await _handleResponse(response);
   }
@@ -800,11 +861,11 @@ class ApiService {
     if (idUsuario != null) params.add('id_usuario_ugr=$idUsuario');
     params.add('es_borrador=false');
 
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanEndpoint}/?${params.join('&')}'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 30))
+      ).timeout(const Duration(seconds: 30)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
@@ -815,33 +876,35 @@ class ApiService {
     int skip = 0,
     int limit = 50,
   }) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
-        Uri.parse('${ApiConfig.edanEndpoint}/reportes/mis-reportes?id_usuario=$idUsuario&skip=$skip&limit=$limit'),
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
+        Uri.parse(
+          '${ApiConfig.edanEndpoint}/reportes/mis-reportes?id_usuario=$idUsuario&skip=$skip&limit=$limit',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
   }
 
   Future<List<Map<String, dynamic>>> getTipoEvento() async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanEndpoint}/tipo-evento'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
   }
 
   Future<List<Map<String, dynamic>>> getEstadosEdan() async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanEndpoint}/estados'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
@@ -852,11 +915,13 @@ class ApiService {
   Future<Map<String, dynamic>> getLocalidadesMisResumen({
     required int idUsuario,
   }) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
-        Uri.parse('${ApiConfig.edanLocalidadesEndpoint}/mis-resumen?id_usuario=$idUsuario'),
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
+        Uri.parse(
+          '${ApiConfig.edanLocalidadesEndpoint}/mis-resumen?id_usuario=$idUsuario',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data']);
@@ -869,29 +934,36 @@ class ApiService {
     int limit = 50,
     bool modoComprimido = true,
   }) async {
-    final params = <String>['id_usuario=$idUsuario', 'skip=$skip', 'limit=$limit'];
+    final params = <String>[
+      'id_usuario=$idUsuario',
+      'skip=$skip',
+      'limit=$limit',
+    ];
     if (soloHuerfanas != null) params.add('solo_huerfanas=$soloHuerfanas');
     params.add('modo=${modoComprimido ? "comprimido" : "completo"}');
-    final url = '${ApiConfig.edanLocalidadesEndpoint}/mis-reportes?${params.join('&')}';
+    final url =
+        '${ApiConfig.edanLocalidadesEndpoint}/mis-reportes?${params.join('&')}';
     final sw = Stopwatch()..start();
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse(url),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     sw.stop();
     final body = await _handleResponse(response);
     if (kSyncDebugMode) {
       final data = body['data'];
-      SyncDebugCollector.instance.add(SyncApiEntry(
-        fase: SyncDebugCollector.instance.currentPhase,
-        metodo: 'GET',
-        endpoint: url,
-        responseBody: {'count': data is List ? data.length : 0},
-        statusCode: response.statusCode,
-        duracion: sw.elapsed,
-      ));
+      SyncDebugCollector.instance.add(
+        SyncApiEntry(
+          fase: SyncDebugCollector.instance.currentPhase,
+          metodo: 'GET',
+          endpoint: url,
+          responseBody: {'count': data is List ? data.length : 0},
+          statusCode: response.statusCode,
+          duracion: sw.elapsed,
+        ),
+      );
     }
     return _extractDataList(body);
   }
@@ -906,34 +978,43 @@ class ApiService {
   }) async {
     final params = <String>['skip=$skip', 'limit=$limit'];
     if (idUsuario != null) params.add('id_usuario=$idUsuario');
-    final url = '${ApiConfig.edanLocalidadesEndpoint}/mis-estados?${params.join('&')}';
+    final url =
+        '${ApiConfig.edanLocalidadesEndpoint}/mis-estados?${params.join('&')}';
     final sw = Stopwatch()..start();
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse(url),
         headers: _headers,
-      ).timeout(const Duration(seconds: 30))
+      ).timeout(const Duration(seconds: 30)),
     );
     sw.stop();
     final body = await _handleResponse(response);
     if (kSyncDebugMode) {
       final data = body['data'];
-      SyncDebugCollector.instance.add(SyncApiEntry(
-        fase: SyncDebugCollector.instance.currentPhase,
-        metodo: 'GET',
-        endpoint: url,
-        responseBody: {'count': data is List ? data.length : 0, 'preview': data is List && data.isNotEmpty ? data.first : null},
-        statusCode: response.statusCode,
-        duracion: sw.elapsed,
-      ));
+      SyncDebugCollector.instance.add(
+        SyncApiEntry(
+          fase: SyncDebugCollector.instance.currentPhase,
+          metodo: 'GET',
+          endpoint: url,
+          responseBody: {
+            'count': data is List ? data.length : 0,
+            'preview': data is List && data.isNotEmpty ? data.first : null,
+          },
+          statusCode: response.statusCode,
+          duracion: sw.elapsed,
+        ),
+      );
     }
     return _extractDataList(body);
   }
 
-  Future<Map<String, dynamic>> cambiarEstadoLocalidad(int idLocalidad, int idEstado,
-      {String? observacion}) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.put(
+  Future<Map<String, dynamic>> cambiarEstadoLocalidad(
+    int idLocalidad,
+    int idEstado, {
+    String? observacion,
+  }) async {
+    final response = await _requestWithRetry(
+      () => LogHttp.put(
         Uri.parse('${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad/estado'),
         headers: _headers,
         body: jsonEncode({
@@ -942,7 +1023,7 @@ class ApiService {
           if (observacion != null && observacion.trim().isNotEmpty)
             'observacion_estado': observacion.trim(),
         }),
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data']);
@@ -952,56 +1033,78 @@ class ApiService {
 
   Future<List<Map<String, dynamic>>> listarProteccion(int idLocalidad) async {
     try {
-      final response = await _requestWithRetry(() =>
-        LogHttp.get(
-          Uri.parse('${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad/proteccion'),
+      final response = await _requestWithRetry(
+        () => LogHttp.get(
+          Uri.parse(
+            '${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad/proteccion',
+          ),
           headers: _headers,
-        ).timeout(const Duration(seconds: 15))
+        ).timeout(const Duration(seconds: 15)),
       );
       final body = await _handleResponse(response);
       final data = body['data'];
-      final lista = data is List ? data.cast<Map<String, dynamic>>() : <Map<String, dynamic>>[];
-      DebugLog.instance.i('listarProteccion idServer=$idLocalidad -> ${lista.length} grupos');
+      final lista = data is List
+          ? data.cast<Map<String, dynamic>>()
+          : <Map<String, dynamic>>[];
+      DebugLog.instance.i(
+        'listarProteccion idServer=$idLocalidad -> ${lista.length} grupos',
+      );
       return lista;
     } catch (e, st) {
-      DebugLog.instance.e('listarProteccion ERROR idServer=$idLocalidad', e, st);
+      DebugLog.instance.e(
+        'listarProteccion ERROR idServer=$idLocalidad',
+        e,
+        st,
+      );
       rethrow;
     }
   }
 
-  Future<Map<String, dynamic>> crearProteccion(int idLocalidad, Map<String, dynamic> json) async {
+  Future<Map<String, dynamic>> crearProteccion(
+    int idLocalidad,
+    Map<String, dynamic> json,
+  ) async {
     try {
-      final response = await _requestWithRetry(() =>
-        LogHttp.post(
-          Uri.parse('${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad/proteccion'),
+      final response = await _requestWithRetry(
+        () => LogHttp.post(
+          Uri.parse(
+            '${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad/proteccion',
+          ),
           headers: _headers,
           body: jsonEncode(json),
-        ).timeout(const Duration(seconds: 15))
+        ).timeout(const Duration(seconds: 15)),
       );
       final body = await _handleResponse(response);
-      DebugLog.instance.i('crearProteccion OK idServer=$idLocalidad '
-          'cat=${json['id_grupo_vulnerable_catalogo']} status=${response.statusCode}');
+      DebugLog.instance.i(
+        'crearProteccion OK idServer=$idLocalidad '
+        'cat=${json['id_grupo_vulnerable_catalogo']} status=${response.statusCode}',
+      );
       final data = body['data'];
       if (data is Map) return Map<String, dynamic>.from(data);
       return Map<String, dynamic>.from(body);
     } catch (e, st) {
-      DebugLog.instance.e('crearProteccion ERROR idServer=$idLocalidad '
-          'cat=${json['id_grupo_vulnerable_catalogo']} '
-          'id_seccion=${json['id_seccion']} '
-          'payload=${jsonEncode(json)}', e, st);
+      DebugLog.instance.e(
+        'crearProteccion ERROR idServer=$idLocalidad '
+        'cat=${json['id_grupo_vulnerable_catalogo']} '
+        'id_seccion=${json['id_seccion']} '
+        'payload=${jsonEncode(json)}',
+        e,
+        st,
+      );
       rethrow;
     }
   }
 
   Future<void> eliminarProteccion(int idLocalidad, int idGrupo) async {
-    await _requestWithRetry(() =>
-      LogHttp.delete(
-        Uri.parse('${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad/proteccion/$idGrupo'),
+    await _requestWithRetry(
+      () => LogHttp.delete(
+        Uri.parse(
+          '${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad/proteccion/$idGrupo',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
   }
-
 
   /// Elimina un ítem individual de una sección 1:N por `id_seccion`.
   /// `DELETE /localidades/{id_localidad}/{path}/seccion/{id_seccion}`
@@ -1010,15 +1113,16 @@ class ApiService {
     required String rutaSeccion,
     required String idSeccion,
   }) async {
-    final url = '${ApiConfig.edanLocalidadesEndpoint}/'
+    final url =
+        '${ApiConfig.edanLocalidadesEndpoint}/'
         '$idLocalidad/$rutaSeccion/seccion/$idSeccion';
     final sw = Stopwatch()..start();
     try {
-      final response = await _requestWithRetry(() =>
-        LogHttp.delete(
+      final response = await _requestWithRetry(
+        () => LogHttp.delete(
           Uri.parse(url),
           headers: _headers,
-        ).timeout(const Duration(seconds: 30))
+        ).timeout(const Duration(seconds: 30)),
       );
       sw.stop();
       if (response.statusCode == 200 || response.statusCode == 204) {
@@ -1035,7 +1139,9 @@ class ApiService {
       // el borrado localmente (nunca se subió, o ya no está).
       if (response.statusCode == 404) {
         final detalle = _detailDe(response.body);
-        debugPrint('[API] DELETE seccion $idSeccion → 404 (no existe): $detalle');
+        debugPrint(
+          '[API] DELETE seccion $idSeccion → 404 (no existe): $detalle',
+        );
         _registrarDeleteSeccion(
           url: url,
           idLocalidad: idLocalidad,
@@ -1051,7 +1157,9 @@ class ApiService {
         );
       }
       final detalle = _detailDe(response.body);
-      debugPrint('[API] DELETE seccion $idSeccion → ${response.statusCode}: $detalle');
+      debugPrint(
+        '[API] DELETE seccion $idSeccion → ${response.statusCode}: $detalle',
+      );
       _registrarDeleteSeccion(
         url: url,
         idLocalidad: idLocalidad,
@@ -1094,16 +1202,18 @@ class ApiService {
     String? error,
   }) {
     if (!kSyncDebugMode) return;
-    SyncDebugCollector.instance.add(SyncApiEntry(
-      fase: SyncDebugCollector.instance.currentPhase,
-      metodo: 'DELETE',
-      endpoint: url,
-      statusCode: statusCode,
-      duracion: duracion,
-      error: error,
-      localidadId: idLocalidad,
-      seccion: idSeccion,
-    ));
+    SyncDebugCollector.instance.add(
+      SyncApiEntry(
+        fase: SyncDebugCollector.instance.currentPhase,
+        metodo: 'DELETE',
+        endpoint: url,
+        statusCode: statusCode,
+        duracion: duracion,
+        error: error,
+        localidadId: idLocalidad,
+        seccion: idSeccion,
+      ),
+    );
   }
 
   /// Extrae el mensaje `detail`/`message`/`error` del body de un error HTTP.
@@ -1123,11 +1233,11 @@ class ApiService {
   Future<Map<String, dynamic>> mapearLocalidadPorIdLocalV2(
     String idLocal,
   ) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanLocalidadesEndpoint}/por-id-local/$idLocal'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     final data = body['data'];
@@ -1141,11 +1251,13 @@ class ApiService {
     String estado = 'aprobado',
   }) async {
     final encodedEstado = Uri.encodeComponent(estado);
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
-        Uri.parse('${ApiConfig.edanEndpoint}/consolidar/pendientes?id_municipio=$idMunicipio&estado=$encodedEstado'),
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
+        Uri.parse(
+          '${ApiConfig.edanEndpoint}/consolidar/pendientes?id_municipio=$idMunicipio&estado=$encodedEstado',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
@@ -1156,8 +1268,8 @@ class ApiService {
     required int idTipoEvento,
     required List<int> localidadIds,
   }) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.post(
+    final response = await _requestWithRetry(
+      () => LogHttp.post(
         Uri.parse('${ApiConfig.edanEndpoint}/consolidar'),
         headers: _headers,
         body: jsonEncode({
@@ -1165,7 +1277,7 @@ class ApiService {
           'id_tipo_evento': idTipoEvento,
           'localidad_ids': localidadIds,
         }),
-      ).timeout(const Duration(seconds: 30))
+      ).timeout(const Duration(seconds: 30)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data']);
@@ -1175,37 +1287,39 @@ class ApiService {
     required int idMunicipio,
     required int idTipoEvento,
   }) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.post(
+    final response = await _requestWithRetry(
+      () => LogHttp.post(
         Uri.parse('${ApiConfig.edanEndpoint}/consolidar/auto'),
         headers: _headers,
         body: jsonEncode({
           'id_municipio': idMunicipio,
           'id_tipo_evento': idTipoEvento,
         }),
-      ).timeout(const Duration(seconds: 30))
+      ).timeout(const Duration(seconds: 30)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data']);
   }
 
   Future<Map<String, dynamic>> desconsolidar(int idLocalidad) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.put(
-        Uri.parse('${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad/desconsolidar'),
+    final response = await _requestWithRetry(
+      () => LogHttp.put(
+        Uri.parse(
+          '${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad/desconsolidar',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data']);
   }
 
   Future<Map<String, dynamic>> deshacerEdan(int idEdan) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.put(
+    final response = await _requestWithRetry(
+      () => LogHttp.put(
         Uri.parse('${ApiConfig.edanEndpoint}/$idEdan/deshacer'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data']);
@@ -1216,39 +1330,39 @@ class ApiService {
     int idEstado, {
     String? observaciones,
   }) async {
-    final bodyMap = <String, dynamic>{
-      'id_estado': idEstado,
-    };
+    final bodyMap = <String, dynamic>{'id_estado': idEstado};
     if (observaciones != null) bodyMap['observaciones'] = observaciones;
-    final response = await _requestWithRetry(() =>
-      LogHttp.put(
+    final response = await _requestWithRetry(
+      () => LogHttp.put(
         Uri.parse('${ApiConfig.edanEndpoint}/$idEdan/estado'),
         headers: _headers,
         body: jsonEncode(bodyMap),
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data']);
   }
 
-  Future<Map<String, dynamic>> consolidarEdanConLocalidades(dynamic edan) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.post(
+  Future<Map<String, dynamic>> consolidarEdanConLocalidades(
+    dynamic edan,
+  ) async {
+    final response = await _requestWithRetry(
+      () => LogHttp.post(
         Uri.parse(ApiConfig.edanEndpoint),
         headers: _headers,
         body: jsonEncode(edan.toJson()),
-      ).timeout(const Duration(seconds: 60))
+      ).timeout(const Duration(seconds: 60)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data']);
   }
 
   Future<List<TipoLocalidad>> getTipoLocalidad() async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanEndpoint}/tipo-localidad'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body)
@@ -1257,42 +1371,50 @@ class ApiService {
   }
 
   /// Manzanos (censo) de un municipio (urbano).
-  Future<List<Map<String, dynamic>>> getManzanosPorMunicipio(int idMunicipio) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
-        Uri.parse('${ApiConfig.sharedEndpoint}/censo/manzanos/por-nombre')
-            .replace(queryParameters: {'id_municipio': '$idMunicipio'}),
+  Future<List<Map<String, dynamic>>> getManzanosPorMunicipio(
+    int idMunicipio,
+  ) async {
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
+        Uri.parse(
+          '${ApiConfig.sharedEndpoint}/censo/manzanos/por-nombre',
+        ).replace(queryParameters: {'id_municipio': '$idMunicipio'}),
         headers: _headers,
-      ).timeout(const Duration(seconds: 20))
+      ).timeout(const Duration(seconds: 20)),
     );
     final body = await _handleResponse(response);
-    return _extractDataList(body)
-        .map((json) => Map<String, dynamic>.from(json))
-        .toList();
+    return _extractDataList(
+      body,
+    ).map((json) => Map<String, dynamic>.from(json)).toList();
   }
 
   /// Comunidades (censo) de un municipio (rural).
-  Future<List<Map<String, dynamic>>> getComunidadesPorMunicipio(int idMunicipio) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+  Future<List<Map<String, dynamic>>> getComunidadesPorMunicipio(
+    int idMunicipio,
+  ) async {
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.sharedEndpoint}/comunidades').replace(
-            queryParameters: {'id_municipio': '$idMunicipio', 'limit': '500'}),
+          queryParameters: {'id_municipio': '$idMunicipio', 'limit': '500'},
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 20))
+      ).timeout(const Duration(seconds: 20)),
     );
     final body = await _handleResponse(response);
-    return _extractDataList(body)
-        .map((json) => Map<String, dynamic>.from(json))
-        .toList();
+    return _extractDataList(
+      body,
+    ).map((json) => Map<String, dynamic>.from(json)).toList();
   }
 
   /// Población de una comunidad por código INE.
   Future<Map<String, dynamic>> getComunidadPoblacion(String codigoIne) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
-        Uri.parse('${ApiConfig.sharedEndpoint}/comunidades/$codigoIne/poblacion'),
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
+        Uri.parse(
+          '${ApiConfig.sharedEndpoint}/comunidades/$codigoIne/poblacion',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data'] as Map);
@@ -1302,35 +1424,43 @@ class ApiService {
   /// promedio de personas por hogar). Se usa como respaldo cuando el sector
   /// (comunidad/manzano) no trae promedio.
   Future<Map<String, dynamic>> getCensoPoblacionMunicipio(
-      int idMunicipio) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    int idMunicipio,
+  ) async {
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse(
-            '${ApiConfig.sharedEndpoint}/censo/poblacion/municipio/$idMunicipio'),
+          '${ApiConfig.sharedEndpoint}/censo/poblacion/municipio/$idMunicipio',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data'] as Map);
   }
 
-  Future<List<Map<String, dynamic>>> getLocalidadesMunicipio(int idMunicipio) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
-        Uri.parse('${ApiConfig.edanLocalidadesEndpoint}/municipio/$idMunicipio'),
+  Future<List<Map<String, dynamic>>> getLocalidadesMunicipio(
+    int idMunicipio,
+  ) async {
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
+        Uri.parse(
+          '${ApiConfig.edanLocalidadesEndpoint}/municipio/$idMunicipio',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
   }
 
   Future<Map<String, dynamic>> getResumenLocalidades(int idMunicipio) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
-        Uri.parse('${ApiConfig.edanLocalidadesEndpoint}/municipio/$idMunicipio/resumen'),
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
+        Uri.parse(
+          '${ApiConfig.edanLocalidadesEndpoint}/municipio/$idMunicipio/resumen',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data']);
@@ -1340,11 +1470,11 @@ class ApiService {
   /// (incluye `observacion_estado`, que los listados ligeros no siempre
   /// traen). Usado por el backfill de motivos de rechazo.
   Future<Map<String, dynamic>> getLocalidad(int idLocalidad) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     final data = body['data'];
@@ -1352,23 +1482,26 @@ class ApiService {
   }
 
   Future<List<Map<String, dynamic>>> getLocalidadesEstado() async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanEndpoint}/localidades-estado'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
   }
 
   // Secciones 1:N de localidad
-  Future<List<Map<String, dynamic>>> getLocalidadSeccion(int idLocalidad, String seccion) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+  Future<List<Map<String, dynamic>>> getLocalidadSeccion(
+    int idLocalidad,
+    String seccion,
+  ) async {
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad/$seccion'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
@@ -1382,16 +1515,26 @@ class ApiService {
   }) async {
     final request = http.MultipartRequest(
       'POST',
-      Uri.parse('${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad/$seccion/con-foto'),
+      Uri.parse(
+        '${ApiConfig.edanLocalidadesEndpoint}/$idLocalidad/$seccion/con-foto',
+      ),
     );
     if (_token != null) request.headers['Authorization'] = 'Bearer $_token';
     request.headers['Accept'] = 'application/json';
     final contentType = _getImageContentType(filePath);
-    request.files.add(await http.MultipartFile.fromPath('file', filePath, contentType: MediaType.parse(contentType)));
+    request.files.add(
+      await http.MultipartFile.fromPath(
+        'file',
+        filePath,
+        contentType: MediaType.parse(contentType),
+      ),
+    );
     data.forEach((key, value) {
       if (value != null) request.fields[key] = value.toString();
     });
-    final streamedResponse = await LogHttp.sendMultipart(request).timeout(const Duration(seconds: 90));
+    final streamedResponse = await LogHttp.sendMultipart(
+      request,
+    ).timeout(const Duration(seconds: 90));
     final response = await http.Response.fromStream(streamedResponse);
     final body = await _handleResponse(response);
     final creado = body['data'];
@@ -1404,22 +1547,22 @@ class ApiService {
   // ========== REPOSITORIO ENDPOINTS ==========
 
   Future<List<Map<String, dynamic>>> listarTiposRepositorio() async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.repositorioEndpoint}/tipos'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
   }
 
   Future<List<Map<String, dynamic>>> listarDocumentosEdan(int idEdan) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.repositorioEndpoint}/edan/$idEdan/documentos'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
@@ -1444,11 +1587,13 @@ class ApiService {
       if (_token != null) request.headers['Authorization'] = 'Bearer $_token';
       request.headers['Accept'] = 'application/json';
       final contentType = _getPdfContentType(filePath);
-      request.files.add(await http.MultipartFile.fromPath(
-        'file',
-        filePath,
-        contentType: MediaType.parse(contentType),
-      ));
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          'file',
+          filePath,
+          contentType: MediaType.parse(contentType),
+        ),
+      );
       request.fields['id_tipo_documento'] = idTipoDocumento.toString();
       request.fields['nombre_documento'] = nombreDocumento;
       request.fields['fecha_documento'] = fechaDocumento;
@@ -1458,7 +1603,9 @@ class ApiService {
       if (observaciones != null && observaciones.isNotEmpty) {
         request.fields['observaciones'] = observaciones;
       }
-      final streamedResponse = await LogHttp.sendMultipart(request).timeout(const Duration(seconds: 60));
+      final streamedResponse = await LogHttp.sendMultipart(
+        request,
+      ).timeout(const Duration(seconds: 60));
       return http.Response.fromStream(streamedResponse);
     }
 
@@ -1468,23 +1615,27 @@ class ApiService {
   }
 
   Future<Map<String, dynamic>> validarPdfFirma(String pdfBase64) async {
-    final response = await _requestWithRetry(() => http
-        .post(
-          Uri.parse('${ApiConfig.firmaDigitalEndpoint}/validar-pdf'),
-          headers: _headers,
-          body: jsonEncode({
-            'pdfFirmadoBase64': pdfBase64,
-            'contrasenia': null,
-          }),
-        )
-        .timeout(const Duration(seconds: 60)));
+    final response = await _requestWithRetry(
+      () => http
+          .post(
+            Uri.parse('${ApiConfig.firmaDigitalEndpoint}/validar-pdf'),
+            headers: _headers,
+            body: jsonEncode({
+              'pdfFirmadoBase64': pdfBase64,
+              'contrasenia': null,
+            }),
+          )
+          .timeout(const Duration(seconds: 60)),
+    );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data'] ?? body);
   }
 
   Future<List<int>> descargarDocRepositorio(int idDocumento) async {
     final response = await LogHttp.get(
-      Uri.parse('${ApiConfig.repositorioEndpoint}/documentos/$idDocumento/descargar'),
+      Uri.parse(
+        '${ApiConfig.repositorioEndpoint}/documentos/$idDocumento/descargar',
+      ),
       headers: _headers,
     ).timeout(const Duration(seconds: 60));
     if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -1506,58 +1657,66 @@ class ApiService {
     if (idDepartamento != null) params.add('id_departamento=$idDepartamento');
     if (idProvincia != null) params.add('id_provincia=$idProvincia');
     if (idMunicipio != null) params.add('id_municipio=$idMunicipio');
-    if (idTipoDocumento != null) params.add('id_tipo_documento=$idTipoDocumento');
+    if (idTipoDocumento != null)
+      params.add('id_tipo_documento=$idTipoDocumento');
     if (fechaDesde != null) params.add('fecha_desde=$fechaDesde');
     if (fechaHasta != null) params.add('fecha_hasta=$fechaHasta');
-    if (nombre != null && nombre.isNotEmpty) params.add('nombre_documento_like=$nombre');
+    if (nombre != null && nombre.isNotEmpty)
+      params.add('nombre_documento_like=$nombre');
     final queryString = params.isNotEmpty ? '?${params.join('&')}' : '';
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
-        Uri.parse('${ApiConfig.repositorioEndpoint}/documentos/filtrar$queryString'),
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
+        Uri.parse(
+          '${ApiConfig.repositorioEndpoint}/documentos/filtrar$queryString',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
   }
 
   Future<List<Map<String, dynamic>>> buscarDocumentos(String query) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
-        Uri.parse('${ApiConfig.repositorioEndpoint}/documentos/buscar?q=$query'),
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
+        Uri.parse(
+          '${ApiConfig.repositorioEndpoint}/documentos/buscar?q=$query',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 15))
+      ).timeout(const Duration(seconds: 15)),
     );
     final body = await _handleResponse(response);
     return _extractDataList(body);
   }
 
   Future<void> eliminarDocRepositorio(int idDocumento) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.delete(
+    final response = await _requestWithRetry(
+      () => LogHttp.delete(
         Uri.parse('${ApiConfig.repositorioEndpoint}/documentos/$idDocumento'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     await _handleResponse(response);
   }
 
   Future<void> eliminarDocRepositorioHard(int idDocumento) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.delete(
-        Uri.parse('${ApiConfig.repositorioEndpoint}/documentos/$idDocumento/hard'),
+    final response = await _requestWithRetry(
+      () => LogHttp.delete(
+        Uri.parse(
+          '${ApiConfig.repositorioEndpoint}/documentos/$idDocumento/hard',
+        ),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     await _handleResponse(response);
   }
 
   Future<Map<String, dynamic>> getDocRepositorio(int idDocumento) async {
-    final response = await _requestWithRetry(() =>
-      LogHttp.get(
+    final response = await _requestWithRetry(
+      () => LogHttp.get(
         Uri.parse('${ApiConfig.repositorioEndpoint}/documentos/$idDocumento'),
         headers: _headers,
-      ).timeout(const Duration(seconds: 10))
+      ).timeout(const Duration(seconds: 10)),
     );
     final body = await _handleResponse(response);
     return Map<String, dynamic>.from(body['data'] ?? body);

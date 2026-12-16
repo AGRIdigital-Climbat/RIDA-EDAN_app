@@ -6,6 +6,7 @@ import '../../config/theme.dart';
 import '../../models/ai/asistente_chat_message.dart';
 import '../../providers/asistente_ia_provider.dart';
 import '../../services/ai/asistente_voz_service.dart';
+import '../../services/ai/consentimiento_ia_service.dart';
 import '../../services/app_logger_ui.dart';
 
 class AsistenteIABottomSheet extends StatefulWidget {
@@ -46,6 +47,19 @@ class _AsistenteIABottomSheetState extends State<AsistenteIABottomSheet>
 
   Future<void> _iniciarSiEsNecesario() async {
     if (_provider.isActive || _started) return;
+
+    final aceptado = await ConsentimientoIAService.instance.estaAceptado();
+    if (!mounted) return;
+    if (!aceptado) {
+      final ok = await _mostrarConsentimiento();
+      if (!mounted) return;
+      if (ok != true) {
+        Navigator.pop(context);
+        return;
+      }
+      await ConsentimientoIAService.instance.aceptar();
+    }
+
     _started = true;
 
     // Las lecturas de Motor IA no requieren token de autenticación en el cliente,
@@ -53,6 +67,59 @@ class _AsistenteIABottomSheetState extends State<AsistenteIABottomSheet>
     await _provider.init();
     if (!mounted) return;
     await _provider.iniciarConversacion();
+  }
+
+  Future<bool?> _mostrarConsentimiento() {
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Uso del asistente con IA'),
+        content: const SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Antes de usar el asistente, te informamos lo siguiente:',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              SizedBox(height: 12),
+              Text(
+                '• Qué se envía: el texto de tu consulta y el contexto necesario del formulario/pantalla para responderla.',
+              ),
+              SizedBox(height: 6),
+              Text(
+                '• A quién se envía: al servicio de asistencia IA configurado por la institución (API/motor de IA), que puede usar proveedores de modelos de terceros para generar la respuesta.',
+              ),
+              SizedBox(height: 6),
+              Text(
+                '• Para qué: únicamente para ayudarte a completar y entender el formulario EDAN/RIDA. No se usa para publicidad ni seguimiento.',
+              ),
+              SizedBox(height: 6),
+              Text(
+                '• Datos sensibles: evita ingresar datos personales innecesarios. La información que escribas será procesada para generar la respuesta.',
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Puedes no usar el asistente y completar el formulario manualmente. Si aceptas, podrás continuar; si no, se cerrará el asistente.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('No aceptar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Aceptar y continuar'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -376,18 +443,15 @@ class _AsistenteIABottomSheetState extends State<AsistenteIABottomSheet>
               onTap: () async {
                 await Clipboard.setData(ClipboardData(text: contenido));
                 if (!mounted) return;
-                showAppSnackBar(context, 
+                showAppSnackBar(
+                  context,
                   const SnackBar(
                     content: Text('Respuesta copiada'),
                     duration: Duration(seconds: 2),
                   ),
                 );
               },
-              child: const Icon(
-                Icons.copy,
-                size: 15,
-                color: Color(0xFF94A3B8),
-              ),
+              child: const Icon(Icons.copy, size: 15, color: Color(0xFF94A3B8)),
             ),
             const SizedBox(width: 12),
           ],
@@ -417,30 +481,27 @@ class _AsistenteIABottomSheetState extends State<AsistenteIABottomSheet>
   }
 
   String _expandirCitas(String texto, Map<String, AsistenteCita>? citas) {
-  if (citas == null || citas.isEmpty) return texto;
-  return texto.replaceAllMapped(
-    RegExp(r'\[(\d+)\]'),
-    (match) {
+    if (citas == null || citas.isEmpty) return texto;
+    return texto.replaceAllMapped(RegExp(r'\[(\d+)\]'), (match) {
       final cita = citas[match.group(1)];
       if (cita == null) return match.group(0)!;
       final numeral = cita.numeral.isNotEmpty ? ' (${cita.numeral})' : '';
       return '[${cita.documentoId}] ${cita.titulo}$numeral';
-    },
-  );
-}
+    });
+  }
 
-AsistenteCita? _citaDeFuente(
+  AsistenteCita? _citaDeFuente(
     Map<String, AsistenteCita>? citas,
     AsistenteFuente fuente,
   ) {
-  if (citas == null || citas.isEmpty) return null;
-  for (final cita in citas.values) {
-    if (cita.documentoId == fuente.documentoId) return cita;
+    if (citas == null || citas.isEmpty) return null;
+    for (final cita in citas.values) {
+      if (cita.documentoId == fuente.documentoId) return cita;
+    }
+    return null;
   }
-  return null;
-}
 
-Widget _buildTarjetaFuentes(
+  Widget _buildTarjetaFuentes(
     List<AsistenteFuente> fuentes,
     Map<String, AsistenteCita>? citas,
     int index,
@@ -566,11 +627,9 @@ Widget _buildTarjetaFuentes(
                                                 ),
                                               ),
                                             if (fuentes[i].tipo.isNotEmpty &&
-                                                fuentes[i]
-                                                    .numerals
-                                                    .isNotEmpty)
+                                                fuentes[i].numerals.isNotEmpty)
                                               const Text(
-                                                '·',
+                                                'Â·',
                                                 style: TextStyle(
                                                   fontSize: 10.5,
                                                   color: Color(0xFF94A3B8),
@@ -596,8 +655,9 @@ Widget _buildTarjetaFuentes(
                                           ),
                                           decoration: BoxDecoration(
                                             color: const Color(0xFFDCfCE7),
-                                            borderRadius:
-                                                BorderRadius.circular(8),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
                                           ),
                                           child: Text(
                                             '${(fuentes[i].similitud * 100).round()}%',
@@ -611,7 +671,8 @@ Widget _buildTarjetaFuentes(
                                       ],
                                     ],
                                   ),
-                                  if (_citaDeFuente(citas, fuentes[i]) != null) ...[
+                                  if (_citaDeFuente(citas, fuentes[i]) !=
+                                      null) ...[
                                     const SizedBox(height: 2),
                                     Text(
                                       'Cita: ${_citaDeFuente(citas, fuentes[i])!.numeral}',

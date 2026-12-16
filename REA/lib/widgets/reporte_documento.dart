@@ -100,9 +100,7 @@ class ReporteDocumento extends StatelessWidget {
           bottomLeft: Radius.circular(4),
           bottomRight: Radius.circular(4),
         ),
-        border: Border(
-          top: BorderSide(color: AppColors.divider),
-        ),
+        border: Border(top: BorderSide(color: AppColors.divider)),
       ),
       child: Column(
         children: [
@@ -215,10 +213,7 @@ class ReporteDocDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 1,
-      color: AppColors.divider,
-    );
+    return Container(height: 1, color: AppColors.divider);
   }
 }
 
@@ -240,10 +235,8 @@ class ReporteDocMapa extends StatelessWidget {
     // Coordenadas no-finitas (NaN/Infinity o fuera de rango) harían que
     // flutter_map reviente en CADA frame ("north latitude ... NaN"): si el
     // dato viene malo, se pinta un placeholder en vez del mapa.
-    final coordsOk = lat.isFinite &&
-        lon.isFinite &&
-        lat.abs() <= 90 &&
-        lon.abs() <= 180;
+    final coordsOk =
+        lat.isFinite && lon.isFinite && lat.abs() <= 90 && lon.abs() <= 180;
     if (!coordsOk) {
       return Container(
         height: height,
@@ -255,8 +248,11 @@ class ReporteDocMapa extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.location_off_outlined,
-                  color: AppColors.textSecondary, size: 28),
+              Icon(
+                Icons.location_off_outlined,
+                color: AppColors.textSecondary,
+                size: 28,
+              ),
               SizedBox(height: 4),
               Text(
                 'Coordenadas no disponibles',
@@ -283,7 +279,7 @@ class ReporteDocMapa extends StatelessWidget {
             TileLayer(
               // Sin clave (2026-11-02): ArcGIS exigía API key; OSM es libre.
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.climbat.edan',
+              userAgentPackageName: 'net.climbat.rea',
             ),
             MarkerLayer(
               markers: [
@@ -291,11 +287,7 @@ class ReporteDocMapa extends StatelessWidget {
                   point: LatLng(lat, lon),
                   width: 40,
                   height: 40,
-                  child: Icon(
-                    Icons.location_on,
-                    color: primary,
-                    size: 36,
-                  ),
+                  child: Icon(Icons.location_on, color: primary, size: 36),
                 ),
               ],
             ),
@@ -373,10 +365,7 @@ class CabezalColor extends StatelessWidget {
               ),
             ),
           ],
-          if (chip != null) ...[
-            const SizedBox(height: 12),
-            chip!,
-          ],
+          if (chip != null) ...[const SizedBox(height: 12), chip!],
         ],
       ),
     );

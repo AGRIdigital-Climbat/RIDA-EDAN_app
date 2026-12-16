@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../widgets/volver_al_menu.dart';
 import '../config/theme.dart';
 import '../models/rida_evento.dart';
+import '../providers/auth_provider.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/rida_provider.dart';
 import '../services/api_service.dart';
@@ -13,70 +14,50 @@ import 'empadronamiento_screen.dart';
 
 /// Tab **Por habilitar**: cola de EDAN aprobados pendientes de habilitación.
 ///
-/// Es la tarea pendiente del rol 6: el filtro por defecto es «Por habilitar» y
-/// se refresca cada vez que se entra a la pestaña. Los RIDA que ya se pueden
-/// empadronar viven en la pestaña principal («Habilitados»). El filtro
-/// segmentado queda disponible para revisar también los habilitados o todos.
-/// Cada tarjeta es un solo destino, y el destino depende del estado del EDAN.
+/// Muestra solo los EDAN que aún no han sido habilitados como RIDA.
 class RidaTab extends StatelessWidget {
   const RidaTab({super.key});
 
   @override
   Widget build(BuildContext context) {
     final rida = context.watch<RidaProvider>();
+    final auth = context.watch<RidaAuthProvider>();
     final enLinea = context.select<RidaConnectivityProvider, bool>(
       (c) => c.enLinea,
     );
-    final items = rida.edanFiltrados;
+    final paleta = PaletteScope.of(context);
+    final items = rida.edan.where((e) => e.puedeHabilitar).toList();
 
     return Scaffold(
-      backgroundColor: PaletteScope.of(context).background,
-      appBar: AppBar(
-        leading: menuLeadingEnEscritorio(),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: paleta.background,
+      body: RefreshIndicator(
+        onRefresh: () => context.read<RidaProvider>().refrescar(),
+        child: ListView(
+          padding: EdgeInsets.zero,
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const Text('RIDA', style: TextStyle(fontSize: 17)),
-            Text(
-              rida.filtro == FiltroEdan.porHabilitar
-                  ? 'EDAN por habilitar'
-                  : 'EDAN aprobados',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w400,
-                color: Colors.white.withValues(alpha: 0.85),
+            _Cabecera(
+              ambito: auth.ambitoNombre,
+              porHabilitar: items.length,
+              onRefrescar: () => context.read<RidaProvider>().refrescar(),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _TituloSeccion(
+                    texto: 'EDAN por habilitar',
+                    icono: Icons.playlist_add_check,
+                    contador: items.length,
+                  ),
+                  const SizedBox(height: 12),
+                  _cuerpo(context, rida, items, enLinea),
+                ],
               ),
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            onPressed: rida.refrescando ? null : () => rida.refrescar(),
-            icon: rida.refrescando
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation(Colors.white),
-                    ),
-                  )
-                : const Icon(Icons.refresh),
-            tooltip: 'Actualizar',
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          FiltrosSegmentados<FiltroEdan>(
-            seleccionado: rida.filtro,
-            onChanged: context.read<RidaProvider>().setFiltro,
-            opciones: FiltroEdan.values
-                .map((f) => SegmentoRida(f, f.etiqueta))
-                .toList(),
-          ),
-          Expanded(child: _cuerpo(context, rida, items, enLinea)),
-        ],
       ),
     );
   }
@@ -88,7 +69,10 @@ class RidaTab extends StatelessWidget {
     bool enLinea,
   ) {
     if (rida.cargando && rida.edan.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const Padding(
+        padding: EdgeInsets.only(top: 48),
+        child: Center(child: CircularProgressIndicator()),
+      );
     }
 
     if (rida.error != null && rida.edan.isEmpty) {
@@ -103,83 +87,53 @@ class RidaTab extends StatelessWidget {
     }
 
     if (items.isEmpty) {
-      // El mensaje cambia con el filtro: vaciarse "Por habilitar" es una buena
-      // noticia y debe leerse como tal.
-      return RefreshIndicator(
-        onRefresh: () => context.read<RidaProvider>().refrescar(),
-        child: ListView(
-          children: [
-            SizedBox(
-              height: MediaQuery.sizeOf(context).height * 0.45,
-              child: switch (rida.filtro) {
-                FiltroEdan.porHabilitar => const EstadoVacio(
-                  icono: Icons.task_alt,
-                  titulo: 'Todo al día',
-                  mensaje:
-                      'No hay EDAN aprobados pendientes de habilitar en tu '
-                      'municipio.',
-                ),
-                FiltroEdan.habilitados => const EstadoVacio(
-                  icono: Icons.fact_check_outlined,
-                  titulo: 'Sin RIDA habilitados',
-                  mensaje:
-                      'Cuando habilites un EDAN aparecerá aquí para '
-                      'empadronar.',
-                ),
-                FiltroEdan.todos => const EstadoVacio(
-                  icono: Icons.inbox_outlined,
-                  titulo: 'Sin EDAN aprobados',
-                  mensaje: 'Tu municipio no tiene EDAN aprobados asignados.',
-                ),
-              },
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: rida.refrescando
-                      ? null
-                      : () => context.read<RidaProvider>().refrescar(),
-                  icon: rida.refrescando
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.refresh),
-                  label: Text(
-                    rida.refrescando ? 'Actualizando...' : 'Actualizar lista',
-                  ),
+      return Column(
+        children: [
+          const SizedBox(height: 24),
+          const EstadoVacio(
+            icono: Icons.task_alt,
+            titulo: 'Todo al día',
+            mensaje:
+                'No hay EDAN aprobados pendientes de habilitar en tu municipio.',
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: rida.refrescando
+                    ? null
+                    : () => context.read<RidaProvider>().refrescar(),
+                icon: rida.refrescando
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh),
+                label: Text(
+                  rida.refrescando ? 'Actualizando...' : 'Actualizar lista',
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: () => context.read<RidaProvider>().refrescar(),
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        itemCount: items.length,
-        itemBuilder: (context, i) {
-          final edan = items[i];
-          return TarjetaEdan(
+    return Column(
+      children: [
+        for (final edan in items)
+          TarjetaEdan(
             edan: edan,
             ocupado: rida.habilitandoEdan == edan.idEdan,
             onTap: () => _avanzar(context, edan, enLinea),
-          );
-        },
-      ),
+          ),
+      ],
     );
   }
 
   /// Decide el siguiente paso según el estado del EDAN.
-  ///
-  /// Un RIDA ya habilitado se abre en su detalle (empadronamiento); uno sin
-  /// habilitar ofrece el alta, que requiere red y confirmación.
   Future<void> _avanzar(
     BuildContext context,
     EdanAprobado edan,
@@ -208,8 +162,7 @@ class RidaTab extends StatelessWidget {
     );
   }
 
-  /// Habilitación: confirmación explícita con las consecuencias sobre el
-  /// proceso. Habilitar no se puede deshacer, así que se pide confirmación.
+  /// Habilitación: confirmación explícita.
   Future<void> _confirmarHabilitar(
     BuildContext context,
     EdanAprobado edan,
@@ -241,12 +194,289 @@ class RidaTab extends StatelessWidget {
     try {
       final evento = await rida.habilitar(edan.idEdan);
       if (!context.mounted) return;
-
       mostrarAviso(context, 'RIDA habilitado correctamente.');
       await abrirEmpadronamiento(context, evento.idEventoRida);
     } on RidaApiException catch (e) {
       if (!context.mounted) return;
       mostrarAviso(context, e.message, esError: true);
     }
+  }
+}
+
+/// Cabecera con degradado azul de RIDA.
+class _Cabecera extends StatelessWidget {
+  const _Cabecera({
+    required this.ambito,
+    required this.porHabilitar,
+    required this.onRefrescar,
+  });
+
+  final String ambito;
+  final int porHabilitar;
+  final VoidCallback onRefrescar;
+
+  @override
+  Widget build(BuildContext context) {
+    final paleta = PaletteScope.of(context);
+    final leading = menuLeadingEnEscritorio();
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [paleta.footer, paleta.primary, paleta.accent],
+          ),
+        ),
+        child: Stack(
+          children: [
+            const Positioned(
+              top: -80,
+              right: -60,
+              child: _Burbuja(tamano: 220, opacidad: 0.08),
+            ),
+            const Positioned(
+              bottom: -70,
+              left: -50,
+              child: _Burbuja(tamano: 170, opacidad: 0.06),
+            ),
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (leading != null)
+                          IconTheme(
+                            data: const IconThemeData(color: Colors.white),
+                            child: leading,
+                          ),
+                        const _MarcaRida(),
+                        const Spacer(),
+                        IconButton(
+                          onPressed: onRefrescar,
+                          icon: const Icon(Icons.refresh),
+                          color: Colors.white,
+                          tooltip: 'Actualizar',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Cola de habilitación',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white.withValues(alpha: 0.82),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Por habilitar',
+                      style: TextStyle(
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        height: 1.15,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    if (ambito.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        ambito,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Colors.white.withValues(alpha: 0.78),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _DatoCabecera(
+                            valor: '$porHabilitar',
+                            etiqueta: 'por habilitar',
+                            icono: Icons.playlist_add_check,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Burbuja extends StatelessWidget {
+  const _Burbuja({required this.tamano, required this.opacidad});
+  final double tamano;
+  final double opacidad;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: tamano,
+      height: tamano,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: opacidad),
+      ),
+    );
+  }
+}
+
+class _MarcaRida extends StatelessWidget {
+  const _MarcaRida();
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.assignment_turned_in_outlined,
+            size: 16,
+            color: Colors.white,
+          ),
+          const SizedBox(width: 7),
+          Text(
+            'RIDA',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.4,
+              color: Colors.white.withValues(alpha: 0.95),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DatoCabecera extends StatelessWidget {
+  const _DatoCabecera({
+    required this.valor,
+    required this.etiqueta,
+    required this.icono,
+  });
+  final String valor;
+  final String etiqueta;
+  final IconData icono;
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  icono,
+                  size: 14,
+                  color: Colors.white.withValues(alpha: 0.85),
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    etiqueta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white.withValues(alpha: 0.82),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              valor,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+                height: 1,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TituloSeccion extends StatelessWidget {
+  const _TituloSeccion({
+    required this.texto,
+    required this.icono,
+    required this.contador,
+  });
+  final String texto;
+  final IconData icono;
+  final int contador;
+  @override
+  Widget build(BuildContext context) {
+    final paleta = PaletteScope.of(context);
+    return Row(
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: paleta.primary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(icono, size: 17, color: paleta.primary),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          texto,
+          style: const TextStyle(
+            fontSize: 16.5,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: paleta.primary,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            '$contador',
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
