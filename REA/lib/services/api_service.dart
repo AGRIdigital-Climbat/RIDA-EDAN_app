@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,15 +17,15 @@ import 'sync_debug_config.dart';
 import 'sync_debug_collector.dart';
 import 'auth_service.dart';
 
-/// Estado de result de un DELETE de ítem de sección.
+/// Estado de result de un DELETE de Ã­tem de secciÃ³n.
 enum SeccionDeleteStatus { success, notFound, error }
 
 /// Resultado de [ApiService.deleteSeccionItem]. Permite a los llamadores
 /// distinguir:
-///   - [SeccionDeleteStatus.success]: el servidor confirmó el borrado (200).
-///   - [SeccionDeleteStatus.notFound]: el ítem/sección no existe en el
-///     servidor (404) → es seguro borrarlo localmente y descartarlo de la cola.
-///   - [SeccionDeleteStatus.error]: otro error (5xx/red/4xx real) → reintentable.
+///   - [SeccionDeleteStatus.success]: el servidor confirmÃ³ el borrado (200).
+///   - [SeccionDeleteStatus.notFound]: el Ã­tem/secciÃ³n no existe en el
+///     servidor (404) â†’ es seguro borrarlo localmente y descartarlo de la cola.
+///   - [SeccionDeleteStatus.error]: otro error (5xx/red/4xx real) â†’ reintentable.
 class DeleteSeccionResult {
   final SeccionDeleteStatus status;
   final int? statusCode;
@@ -100,11 +100,11 @@ class ApiService {
 
   static String traducirError(Object e) {
     if (e is SocketException)
-      return 'Sin conexión a internet. Verifica tu red.';
+      return 'Sin conexiÃ³n a internet. Verifica tu red.';
     if (e is TimeoutException)
       return 'Tiempo de espera agotado. Intenta de nuevo.';
-    if (e is http.ClientException) return 'Error de conexión con el servidor.';
-    if (e is FormatException) return 'Respuesta inválida del servidor.';
+    if (e is http.ClientException) return 'Error de conexiÃ³n con el servidor.';
+    if (e is FormatException) return 'Respuesta invÃ¡lida del servidor.';
     return e.toString().replaceFirst('Exception: ', '');
   }
 
@@ -451,11 +451,11 @@ class ApiService {
     return _handleResponse(response);
   }
 
-  /// Sube fotos del carrete usando `POST /upload` (genérico, 1 foto por request).
+  /// Sube fotos del carrete usando `POST /upload` (genÃ©rico, 1 foto por request).
   /// Devuelve `id_seccion -> path_servidor`.
   ///
   /// Cada foto se sube individualmente y el path devuelto se vincula
-  /// al `id_seccion` correspondiente. La vinculación real al documento
+  /// al `id_seccion` correspondiente. La vinculaciÃ³n real al documento
   /// se hace al enviar `PUT /documento` con el campo `fotografia`.
   Future<Map<String, String>> subirFotosCarrete({
     required List<String> files,
@@ -489,7 +489,7 @@ class ApiService {
 
         if (idEdanLocalidad != null) {
           // Asociar la foto a la localidad EDAN (no al municipio). El valor que
-          // llega es `id_edan_localidad` (id_server/id_edan del móvil).
+          // llega es `id_edan_localidad` (id_server/id_edan del mÃ³vil).
           request.fields['id_edan_localidad'] = '$idEdanLocalidad';
         }
         final userId = AuthService.instance.userId;
@@ -733,19 +733,6 @@ class ApiService {
     return Usuario.fromJson(body['data']);
   }
 
-  /// Solicita la eliminación de la cuenta propia (App Store / privacidad).
-  /// El backend debe borrar/anonymizar la cuenta y responder 200.
-  /// Endpoint esperado: DELETE /auth/mi-cuenta (ajustar si el backend usa otra ruta).
-  Future<void> eliminarMiCuenta() async {
-    final response = await _requestWithRetry(
-      () => LogHttp.delete(
-        Uri.parse('${ApiConfig.authEndpoint}/mi-cuenta'),
-        headers: _headers,
-      ).timeout(const Duration(seconds: 20)),
-    );
-    await _handleResponse(response);
-  }
-
   // ========== EDAN ENDPOINTS ==========
 
   Future<List<Map<String, dynamic>>> getEdans({
@@ -847,11 +834,11 @@ class ApiService {
   }
 
   /// Lista los EDANs del usuario desde `/edan/` (v2). La ruta anterior
-  /// `/edan/sync/pull` ya no existe en el backend (404 "not found"), así que
-  /// se reutiliza el listado estándar del mismo `getEdans`, que sí existe.
+  /// `/edan/sync/pull` ya no existe en el backend (404 "not found"), asÃ­ que
+  /// se reutiliza el listado estÃ¡ndar del mismo `getEdans`, que sÃ­ existe.
   ///
   /// El backend ignora `id_usuario`; el filtro real por responsable UGR es
-  /// `id_usuario_ugr` (verificado contra producción).
+  /// `id_usuario_ugr` (verificado contra producciÃ³n).
   Future<List<Map<String, dynamic>>> pullEdans({
     int? idUsuario,
     int skip = 0,
@@ -1029,7 +1016,7 @@ class ApiService {
     return Map<String, dynamic>.from(body['data']);
   }
 
-  /// Endpoints dedicados de protección (grupos vulnerables).
+  /// Endpoints dedicados de protecciÃ³n (grupos vulnerables).
 
   Future<List<Map<String, dynamic>>> listarProteccion(int idLocalidad) async {
     try {
@@ -1106,7 +1093,7 @@ class ApiService {
     );
   }
 
-  /// Elimina un ítem individual de una sección 1:N por `id_seccion`.
+  /// Elimina un Ã­tem individual de una secciÃ³n 1:N por `id_seccion`.
   /// `DELETE /localidades/{id_localidad}/{path}/seccion/{id_seccion}`
   Future<DeleteSeccionResult> deleteSeccionItem({
     required String idLocalidad,
@@ -1135,12 +1122,12 @@ class ApiService {
         );
         return const DeleteSeccionResult(status: SeccionDeleteStatus.success);
       }
-      // 404 → el ítem/sección no existe en el servidor: seguro de descartar
-      // el borrado localmente (nunca se subió, o ya no está).
+      // 404 â†’ el Ã­tem/secciÃ³n no existe en el servidor: seguro de descartar
+      // el borrado localmente (nunca se subiÃ³, o ya no estÃ¡).
       if (response.statusCode == 404) {
         final detalle = _detailDe(response.body);
         debugPrint(
-          '[API] DELETE seccion $idSeccion → 404 (no existe): $detalle',
+          '[API] DELETE seccion $idSeccion â†’ 404 (no existe): $detalle',
         );
         _registrarDeleteSeccion(
           url: url,
@@ -1158,7 +1145,7 @@ class ApiService {
       }
       final detalle = _detailDe(response.body);
       debugPrint(
-        '[API] DELETE seccion $idSeccion → ${response.statusCode}: $detalle',
+        '[API] DELETE seccion $idSeccion â†’ ${response.statusCode}: $detalle',
       );
       _registrarDeleteSeccion(
         url: url,
@@ -1191,8 +1178,8 @@ class ApiService {
     }
   }
 
-  /// Registra en el panel de debug visual una llamada DELETE de ítem de
-  /// sección (parte del botón de sincronizar).
+  /// Registra en el panel de debug visual una llamada DELETE de Ã­tem de
+  /// secciÃ³n (parte del botÃ³n de sincronizar).
   void _registrarDeleteSeccion({
     required String url,
     required String idLocalidad,
@@ -1245,7 +1232,7 @@ class ApiService {
     return Map<String, dynamic>.from(body);
   }
 
-  /// Elimina un ítem de una sección v2 por su id_seccion.
+  /// Elimina un Ã­tem de una secciÃ³n v2 por su id_seccion.
   Future<List<Map<String, dynamic>>> getConsolidarPendientes({
     required int idMunicipio,
     String estado = 'aprobado',
@@ -1406,7 +1393,7 @@ class ApiService {
     ).map((json) => Map<String, dynamic>.from(json)).toList();
   }
 
-  /// Población de una comunidad por código INE.
+  /// PoblaciÃ³n de una comunidad por cÃ³digo INE.
   Future<Map<String, dynamic>> getComunidadPoblacion(String codigoIne) async {
     final response = await _requestWithRetry(
       () => LogHttp.get(

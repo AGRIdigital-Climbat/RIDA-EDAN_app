@@ -175,90 +175,24 @@ class PerfilTabState extends State<PerfilTab> {
   }
 
   Future<void> _handleEliminarCuenta() async {
-    final confirmed = await showDialog<bool>(
+    await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Eliminar mi cuenta'),
+        title: const Text('Eliminación de cuenta'),
         content: const Text(
-          'Esta acción eliminará tu cuenta y tus datos personales asociados.\n\n'
-          'Los registros oficiales que deban conservarse por obligación legal podrán mantenerse anonimizados, según la política institucional.\n\n'
-          '¿Deseas continuar con la eliminación de tu cuenta?',
+          'La eliminación de cuentas la realiza únicamente un administrador del sistema.\n\n'
+          'Si necesitas eliminar tu cuenta, solicita la baja al administrador institucional. '
+          'Si tu cuenta tiene registros o datos cargados, estos serán revisados antes de cualquier eliminación, '
+          'de acuerdo con la política institucional y la normativa aplicable.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text(
-              'Eliminar cuenta',
-              style: TextStyle(color: AppColors.error),
-            ),
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Entendido'),
           ),
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
-
-    final confirmed2 = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Confirmación final'),
-        content: const Text(
-          'Esta acción no se puede deshacer. Se cerrará tu sesión y se borrarán los datos locales de este dispositivo.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Volver'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text(
-              'Sí, eliminar mi cuenta',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed2 != true || !mounted) return;
-
-    try {
-      await ApiService.instance.eliminarMiCuenta();
-    } catch (e) {
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        SnackBar(
-          content: Text(
-            'No se pudo completar la eliminación en el servidor. Contacta soporte institucional. Detalle: ',
-          ),
-          backgroundColor: AppColors.error,
-        ),
-      );
-      return;
-    }
-
-    if (!mounted) return;
-    final auth = context.read<AuthProvider>();
-    final reporte = context.read<ReporteProvider>();
-    final nav = Navigator.of(context);
-    reporte.clearData();
-    SyncManager.instance.reset();
-    await ImageService().clearAllImages();
-    await DatabaseHelper.instance.clearAll();
-    try {
-      await rida_db.RidaDatabaseHelper.instance.limpiarTodo();
-    } catch (_) {}
-    await auth.logout();
-    if (mounted) {
-      nav.pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const SistemaSelectorScreen()),
-        (route) => false,
-      );
-    }
   }
 
   Future<void> _handleLogout() async {
@@ -518,8 +452,8 @@ class PerfilTabState extends State<PerfilTab> {
                 const SizedBox(height: 8),
                 Text(
                   esEdan
-                      ? '$estadosCount estados  Â·  $tiposCount tipos de evento'
-                      : '$estadosCount estados  Â·  $tiposCount tipos  Â·  ${rp.categorias.length} categorias',
+                      ? '$estadosCount estados  Ã‚Â·  $tiposCount tipos de evento'
+                      : '$estadosCount estados  Ã‚Â·  $tiposCount tipos  Ã‚Â·  ${rp.categorias.length} categorias',
                   style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary.withValues(alpha: 0.7),
