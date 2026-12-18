@@ -291,6 +291,7 @@ class ReporteDocMapa extends StatelessWidget {
                 ),
               ],
             ),
+            const SimpleAttributionWidget(source: Text('OpenStreetMap')),
           ],
         ),
       ),

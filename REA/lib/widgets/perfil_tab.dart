@@ -16,6 +16,7 @@ import '../rida/rida_entry.dart';
 import '../rida/services/database_helper.dart' as rida_db;
 import '../screens/sistema_selector_screen.dart';
 import '../services/app_logger_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class PerfilTab extends StatefulWidget {
   final VoidCallback? onLogout;
@@ -175,17 +176,25 @@ class PerfilTabState extends State<PerfilTab> {
   }
 
   Future<void> _handleEliminarCuenta() async {
+    const contacto = '67011024';
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Eliminación de cuenta'),
-        content: const Text(
+        title: const Text('Solicitud de eliminación de cuenta'),
+        content: const SelectableText(
           'La eliminación de cuentas la realiza únicamente un administrador del sistema.\n\n'
-          'Si necesitas eliminar tu cuenta, solicita la baja al administrador institucional. '
+          'Si necesitas eliminar tu cuenta, comunícate con el administrador institucional al número: $contacto\n\n'
           'Si tu cuenta tiene registros o datos cargados, estos serán revisados antes de cualquier eliminación, '
           'de acuerdo con la política institucional y la normativa aplicable.',
         ),
         actions: [
+          TextButton(
+            onPressed: () async {
+              final uri = Uri.parse('tel:$contacto');
+              await launchUrl(uri);
+            },
+            child: const Text('Llamar al administrador'),
+          ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Entendido'),
@@ -452,8 +461,8 @@ class PerfilTabState extends State<PerfilTab> {
                 const SizedBox(height: 8),
                 Text(
                   esEdan
-                      ? '$estadosCount estados  Ã‚Â·  $tiposCount tipos de evento'
-                      : '$estadosCount estados  Ã‚Â·  $tiposCount tipos  Ã‚Â·  ${rp.categorias.length} categorias',
+                      ? '$estadosCount estados  ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â·  $tiposCount tipos de evento'
+                      : '$estadosCount estados  ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â·  $tiposCount tipos  ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â·  ${rp.categorias.length} categorias',
                   style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary.withValues(alpha: 0.7),

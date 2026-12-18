@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/app_roles.dart';
@@ -308,23 +309,28 @@ class _LoginScreenState extends State<LoginScreen> {
                                   );
                                 },
                               ),
-                              const SizedBox(height: 16),
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => const RegisterScreen(),
+                              // Auto-registro deshabilitado en iOS (publicación App Store / cuenta administrada).
+                              if (kIsWeb ||
+                                  defaultTargetPlatform !=
+                                      TargetPlatform.iOS) ...[
+                                const SizedBox(height: 16),
+                                TextButton(
+                                  onPressed: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => const RegisterScreen(),
+                                      ),
+                                    );
+                                  },
+                                  child: Text(
+                                    '¿No tiene cuenta? Regístrese',
+                                    style: TextStyle(
+                                      color: palette.primary,
+                                      fontWeight: FontWeight.w500,
                                     ),
-                                  );
-                                },
-                                child: Text(
-                                  '¿No tiene cuenta? Regístrese',
-                                  style: TextStyle(
-                                    color: palette.primary,
-                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ),

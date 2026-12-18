@@ -724,6 +724,14 @@ class RespMapaTabState extends State<RespMapaTab>
                     },
                   ),
                 ),
+              SimpleAttributionWidget(
+                source: Text(
+                  _isTerrain
+                      ? 'OpenTopoMap (CC-BY-SA) / OpenStreetMap'
+                      : '© OpenStreetMap contributors',
+                  style: const TextStyle(fontSize: 10),
+                ),
+              ),
             ],
           ),
         ),
